@@ -1,0 +1,19 @@
+{
+  "name": "Servir",
+  "short_name": "Servir",
+  "description": "Escala de voluntários — organize ministérios, disponibilidade, check-in e engajamento da sua igreja.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f5fb",
+  "theme_color": "#6c4cf1",
+  "orientation": "portrait",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
