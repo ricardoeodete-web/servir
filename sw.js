@@ -1,6 +1,6 @@
 // Service worker do Servir Voluntários: permite instalar o app e abrir mesmo com internet fraca.
 // Páginas: tenta a internet primeiro (assim sempre vem a versão nova) e guarda uma cópia para quando estiver offline.
-const CACHE = 'servir-v7';
+const CACHE = 'servir-v8';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (event) => {
