@@ -83,8 +83,6 @@ export interface Volunteer {
   points: number;
   joinedAt: string;
   blockedDates: BlockedDate[];
-  /** Dias da semana disponíveis e turnos: { segunda: ['manha', 'tarde'], ... } */
-  weeklyAvailability?: Record<string, string[]>;
   /** Observações internas (não aparecem para o voluntário). Até 2000 caracteres. */
   notes?: string;
   /** Data de nascimento completa (AAAA-MM-DD); `birthday` guarda só MM-DD. */
@@ -99,14 +97,16 @@ export interface Volunteer {
   linkedin?: string;
   facebook?: string;
   education?: string;
-  profession?: string;
-  availability?: AvailabilityPeriod[];
+  degree?: string;
   /** Foto de perfil (data URL JPEG 256px). */
   photo?: string;
-  /** Confirmação automática da escala */
-  autoConfirm?: boolean;
-  /** Disponibilidade semanal por dia (0=domingo...6=sábado) */
+  roleStatus?: Record<string, 'validado' | 'em_triagem'>;
+  profession?: string;
+  availability?: AvailabilityPeriod[];
+  /** 0 = domingo ... 6 = sábado. Ausente = disponível o dia inteiro. */
   weekAvailability?: Record<number, { on: boolean; periods: AvailabilityPeriod[] }>;
+  /** Se true, aceita confirmação automática de escala sem precisar confirmar manualmente. */
+  autoConfirm?: boolean;
 }
 
 export type AvailabilityPeriod = 'dia_inteiro' | 'manha' | 'tarde' | 'noite';

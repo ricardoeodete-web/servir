@@ -23,12 +23,15 @@ export const ORG_ID = 'org_servir';
 export const TODAY = todayISO();
 
 export const settings: Settings = {
-  orgName: 'Igreja Comunidade Servir',
+  orgName: 'Igreja Amor e Fé',
   maxOneEventPerDay: true,
   autoConfirm: false,
   allowSwaps: true,
   swapNoticeHours: 24,
   reminderHours: 18,
+  autoReminders: true,
+  reminder1Hours: 32,
+  reminder2Hours: 10,
   whatsapp: true,
   publicRanking: false,
   primaryColor: '#6c4cf1',

@@ -434,6 +434,14 @@ function DepartmentEditor({
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState({ ...initial });
 
+  const deptVolunteers = useMemo(
+    () =>
+      state.volunteers.filter((v) => v.departmentIds.includes(department.id) && v.active),
+    [state.volunteers, department.id],
+  );
+
+  const isLeader = (id: string) => leaderIds.includes(id);
+
   const dirty =
     name !== saved.name ||
     description !== saved.description ||
@@ -445,6 +453,11 @@ function DepartmentEditor({
 
   const set = <K extends keyof DepartmentSettings>(key: K, value: DepartmentSettings[K]) =>
     canEdit && setRules((r) => ({ ...r, [key]: value }));
+
+  const toggleLeader = (id: string) => {
+    if (!canEdit) return;
+    setLeaderIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  };
 
   const save = () => {
     updateDepartment(department.id, {
@@ -466,14 +479,6 @@ function DepartmentEditor({
       rules,
     });
   };
-
-  const deptVolunteers = useMemo(
-    () =>
-      state.volunteers.filter((v) => v.departmentIds.includes(department.id) && v.active),
-    [state.volunteers, department.id],
-  );
-
-  const isLeader = (id: string) => leaderIds.includes(id);
 
   return (
     <div className="dept-editor">
@@ -508,13 +513,7 @@ function DepartmentEditor({
                     className={cx('member-chip', on && 'is-on')}
                     aria-pressed={on}
                     disabled={!canEdit}
-                    onClick={() =>
-                      canEdit
-                        ? setLeaderIds((cur) =>
-                            on ? cur.filter((x) => x !== v.id) : [...cur, v.id]
-                          )
-                        : undefined
-                    }
+                    onClick={() => toggleLeader(v.id)}
                   >
                     <Avatar name={v.name} size={22} />
                     {v.name}
@@ -533,7 +532,7 @@ function DepartmentEditor({
                 </>
               )}
             </p>
-            {canEdit && (
+            {canEdit && department.name === 'Louvor' && (
               <div className="field-row">
                 <Field label="Escalar música nos eventos" hint="Permite que líderes deste departamento adicionem músicas ao setlist.">
                   <label className="checkbox-row">

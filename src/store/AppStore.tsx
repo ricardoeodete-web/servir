@@ -45,10 +45,17 @@ import {
   volunteers as seedVolunteers,
 } from '../data/seed';
 import { deptSettings } from '../lib/org';
+import * as cloud from '../lib/cloud';
 import { addDaysISO, addMonths, parseISO, toISODate, uid } from '../lib/utils';
 
 const STORAGE_KEY = 'servir-app-state-v1';
 const STATE_VERSION = 6;
+
+declare global {
+  interface Window {
+    __servirDirty?: boolean;
+  }
+}
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -86,7 +93,7 @@ const USERS: Record<'master' | 'leader' | 'volunteer', User> = {
     name: 'Mariana Souza',
     email: 'mariana@servir.app',
     role: 'volunteer',
-    title: 'Voluntária · Louvor',
+    title: 'Voluntário · Louvor',
     volunteerId: 'v3',
   },
 };
@@ -109,7 +116,27 @@ function initialState(): AppState {
   };
 }
 
+/** Modo nuvem (Supabase): começa vazio e só preenche depois do login. */
+function emptyCloudState(): AppState {
+  return {
+    version: STATE_VERSION,
+    user: null,
+    settings: clone(seedSettings),
+    departments: [],
+    positions: [],
+    volunteers: [],
+    events: [],
+    songs: [],
+    globalSongs: [],
+    moods: [],
+    teams: [],
+    tags: [],
+    notifications: [],
+  };
+}
+
 function loadState(): AppState {
+  if (cloud.cloudEnabled()) return emptyCloudState();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -138,6 +165,18 @@ function makeNotification(
   read = false,
 ): AppNotification {
   return { id: uid('ntf'), subject, body, kind, read, createdAt: new Date().toISOString() };
+}
+
+/** Respeita dias da semana e períodos (manhã/tarde/noite) cadastrados na disponibilidade. */
+function availableOn(v: Volunteer, date: string, startTime: string): boolean {
+  const cfg = v.weekAvailability?.[new Date(`${date}T12:00:00`).getDay()];
+  if (!cfg) return true;
+  if (!cfg.on) return false;
+  if (!cfg.periods.length || cfg.periods.includes('dia_inteiro')) return true;
+  const hour = parseInt(startTime?.slice(0, 2) ?? '', 10);
+  if (Number.isNaN(hour)) return true;
+  const period = hour < 12 ? 'manha' : hour < 18 ? 'tarde' : 'noite';
+  return cfg.periods.includes(period);
 }
 
 function planAutoSchedule(
@@ -179,7 +218,9 @@ function planAutoSchedule(
               v.active &&
               (!s.settings.roleValidation || v.stage === 'validado') &&
               v.positionIds.indexOf(need.positionId) === priority &&
+              !(s.settings.roleValidation && v.roleStatus?.[need.positionId] === 'em_triagem') &&
               !v.blockedDates.some((bd) => bd.date === event.date) &&
+              availableOn(v, event.date, event.startTime) &&
               !used.has(v.id) &&
               !sameDayElsewhere(v.id) &&
               (!leaderDepts || v.departmentIds.some((d) => leaderDepts.includes(d))),
@@ -255,6 +296,17 @@ export interface NewVolunteerInput {
   active?: boolean;
 }
 
+export interface CloudApi {
+  enabled: boolean;
+  /** off = modo demonstração; loading = entrando; out = precisa entrar; ready = conectado */
+  status: 'off' | 'loading' | 'out' | 'ready';
+  syncing: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string) => Promise<'ok' | 'confirm'>;
+  recover: (email: string) => Promise<void>;
+  importDemo: () => void;
+}
+
 interface AppContextValue {
   state: AppState;
   toasts: ToastMessage[];
@@ -263,6 +315,7 @@ interface AppContextValue {
   login: (role: 'master' | 'leader' | 'volunteer') => void;
   logout: () => void;
   resetDemo: () => void;
+  cloud: CloudApi;
   updateSettings: (patch: Partial<Settings>) => void;
   addVolunteer: (input: NewVolunteerInput) => void;
   updateVolunteer: (id: string, patch: Partial<Volunteer>) => void;
@@ -276,6 +329,7 @@ interface AppContextValue {
   addNeed: (eventId: string, positionId: string, note?: string) => void;
   autoSchedule: (eventId: string) => { assigned: number; skipped: number };
   autoScheduleMany: (eventIds: string[]) => { assigned: number; skipped: number };
+  markReminderSent: (eventId: string, assignmentId: string, stage: 1 | 2) => void;
   notifyVolunteers: (eventIds: string[]) => number;
   clearAssignments: (eventIds: string[]) => void;
   markNotificationRead: (id: string, read?: boolean) => void;
@@ -347,13 +401,147 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   stateRef.current = state;
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const cloudOn = useMemo(() => cloud.cloudEnabled(), []);
+  const [cloudStatus, setCloudStatus] = useState<CloudApi['status']>(
+    cloudOn ? (cloud.hasSession() ? 'loading' : 'out') : 'off',
+  );
+  const [syncing, setSyncing] = useState(false);
+  const rowsRef = useRef<cloud.RowStore>(cloud.emptyRowStore());
+  const marksRef = useRef<cloud.PullMarks>({});
+  const hydratedRef = useRef(false);
+  const busyRef = useRef(false);
+  const pushTimer = useRef<number | undefined>(undefined);
+  const pollTimer = useRef<number | undefined>(undefined);
+  const failedRef = useRef(false);
+
+  const applyServerRows = useCallback((user?: User) => {
+    const synced = cloud.rowsToState(rowsRef.current, seedSettings);
+    setState((prev) => ({ ...prev, ...synced, user: user ?? prev.user }));
+  }, []);
+
+  const stopPolling = useCallback(() => {
+    window.clearInterval(pollTimer.current);
+    window.clearTimeout(pushTimer.current);
+    pollTimer.current = undefined;
+  }, []);
+
+  const fullReload = useCallback(async () => {
+    rowsRef.current = cloud.emptyRowStore();
+    marksRef.current = {};
+    await cloud.pullInto(rowsRef.current, marksRef.current);
+    applyServerRows();
+  }, [applyServerRows]);
+
+  const startPolling = useCallback(() => {
+    window.clearInterval(pollTimer.current);
+    pollTimer.current = window.setInterval(async () => {
+      if (busyRef.current || document.hidden || window.__servirDirty) return;
+      busyRef.current = true;
+      try {
+        const changed = await cloud.pullInto(rowsRef.current, marksRef.current);
+        if (changed && !window.__servirDirty) applyServerRows();
+      } catch (error) {
+        if (error instanceof cloud.CloudError && error.status === 401) {
+          cloud.signOut();
+          stopPolling();
+          hydratedRef.current = false;
+          setState(emptyCloudState());
+          setCloudStatus('out');
+        }
+      } finally {
+        busyRef.current = false;
+      }
+    }, 30000);
+  }, [applyServerRows, stopPolling]);
+
+  const bootCloud = useCallback(async () => {
+    setCloudStatus('loading');
+    try {
+      const profile = await cloud.fetchOwnProfile();
+      if (!profile) throw new cloud.CloudError('Perfil não encontrado. Rode o arquivo schema.sql no Supabase.');
+      rowsRef.current = cloud.emptyRowStore();
+      marksRef.current = {};
+      await cloud.pullInto(rowsRef.current, marksRef.current);
+      hydratedRef.current = false;
+      // Conta criada sem vínculo (cadastro de voluntário feito depois, ou antes
+      // da correção do banco): liga pelo e-mail igual e guarda o vínculo.
+      if (!profile.volunteer_id && profile.email) {
+        const email = profile.email.trim().toLowerCase();
+        const match = [...rowsRef.current.volunteers.values()].find((row) => {
+          const data = (row.data ?? {}) as { email?: string };
+          return String(data.email ?? '').trim().toLowerCase() === email;
+        });
+        if (match) {
+          profile.volunteer_id = match.id;
+          void cloud.updateProfile(profile.id, { volunteer_id: match.id }).catch(() => undefined);
+        }
+      }
+      applyServerRows(cloud.profileToUser(profile));
+      window.setTimeout(() => {
+        hydratedRef.current = true;
+      }, 0);
+      setCloudStatus('ready');
+      startPolling();
+    } catch (error) {
+      cloud.signOut();
+      setCloudStatus('out');
+      throw error;
+    }
+  }, [applyServerRows, startPolling]);
+
+  // retoma a sessão salva ao abrir o app
   useEffect(() => {
+    if (cloudOn && cloud.hasSession()) {
+      bootCloud().catch(() => undefined);
+    }
+    return stopPolling;
+  }, [cloudOn, bootCloud, stopPolling]);
+
+  // grava no Supabase tudo o que mudou (com pequena espera para juntar alterações)
+  useEffect(() => {
+    if (!cloudOn || !hydratedRef.current || cloudStatus !== 'ready') return;
+    const plan = cloud.planPush(state, rowsRef.current, seedSettings);
+    window.__servirDirty = !plan.empty;
+    if (plan.empty) return;
+    window.clearTimeout(pushTimer.current);
+    pushTimer.current = window.setTimeout(async () => {
+      const latest = cloud.planPush(stateRef.current, rowsRef.current, seedSettings);
+      if (latest.empty) {
+        window.__servirDirty = false;
+        return;
+      }
+      setSyncing(true);
+      busyRef.current = true;
+      try {
+        await cloud.pushPlan(latest, rowsRef.current);
+        failedRef.current = false;
+      } catch (error) {
+        if (!failedRef.current) {
+          failedRef.current = true;
+          const msg = error instanceof cloud.CloudError ? error.message : 'erro desconhecido';
+          toast(`Não foi possível salvar na nuvem (${msg}). Recarregando os dados do servidor.`, 'error');
+        }
+        try {
+          await fullReload();
+        } catch {
+          // sem conexão: tenta de novo na próxima alteração
+        }
+      } finally {
+        busyRef.current = false;
+        setSyncing(false);
+        window.__servirDirty = !cloud.planPush(stateRef.current, rowsRef.current, seedSettings).empty;
+      }
+    }, 600);
+  }, [state, cloudOn, cloudStatus, fullReload]);
+
+  useEffect(() => {
+    if (cloudOn) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // sem persistência disponível
     }
-  }, [state]);
+  }, [state, cloudOn]);
 
   useEffect(() => {
     document.documentElement.style.setProperty('--brand', state.settings.primaryColor);
@@ -382,17 +570,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const login = useCallback((role: 'master' | 'leader' | 'volunteer') => {
+    if (cloudOn) return; // com Supabase só vale a conta real
     setState((prev) => ({ ...prev, user: clone(USERS[role]) }));
-  }, []);
+  }, [cloudOn]);
 
   const logout = useCallback(() => {
+    if (cloudOn) {
+      cloud.signOut();
+      stopPolling();
+      hydratedRef.current = false;
+      window.__servirDirty = false;
+      setState(emptyCloudState());
+      setCloudStatus('out');
+      return;
+    }
     setState((prev) => ({ ...prev, user: null }));
-  }, []);
+  }, [cloudOn, stopPolling]);
 
   const resetDemo = useCallback(() => {
+    if (cloudOn) return; // nunca sobrescreve os dados reais
     setState(initialState());
     toast('Dados de demonstração restaurados.', 'info');
-  }, [toast]);
+  }, [toast, cloudOn]);
+
+  const cloudApi = useMemo<CloudApi>(
+    () => ({
+      enabled: cloudOn,
+      status: cloudStatus,
+      syncing,
+      signIn: async (email, password) => {
+        await cloud.signIn(email.trim(), password);
+        await bootCloud();
+      },
+      signUp: async (name, email, password) => {
+        const result = await cloud.signUp(email.trim(), password, name.trim());
+        if (result === 'ok') await bootCloud();
+        return result;
+      },
+      recover: (email) => cloud.recoverPassword(email.trim()),
+      importDemo: () => {
+        const demo = initialState();
+        setState((prev) => ({
+          ...prev,
+          departments: demo.departments,
+          positions: demo.positions,
+          volunteers: demo.volunteers,
+          events: demo.events,
+          songs: demo.songs,
+          globalSongs: demo.globalSongs,
+          moods: demo.moods,
+          teams: demo.teams,
+          tags: demo.tags,
+          notifications: demo.notifications,
+          settings: { ...demo.settings, ...prev.settings },
+        }));
+        toast('Dados de demonstração importados. Eles serão gravados no Supabase.', 'info');
+      },
+    }),
+    [cloudOn, cloudStatus, syncing, bootCloud, toast],
+  );
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -679,6 +915,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   /** Marca como notificados os escalados dos eventos e registra na central de notificações. */
+  const markReminderSent = useCallback((eventId: string, assignmentId: string, stage: 1 | 2) => {
+    const stamp = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      events: prev.events.map((e) =>
+        e.id !== eventId
+          ? e
+          : {
+              ...e,
+              assignments: e.assignments.map((a) =>
+                a.id === assignmentId
+                  ? { ...a, reminders: { ...a.reminders, [stage === 1 ? 'r1' : 'r2']: stamp } }
+                  : a,
+              ),
+            },
+      ),
+    }));
+  }, []);
+
   const notifyVolunteers = useCallback(
     (eventIds: string[]): number => {
       const count = stateRef.current.events
@@ -1296,6 +1551,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       login,
       logout,
       resetDemo,
+      cloud: cloudApi,
       updateSettings,
       addVolunteer,
       updateVolunteer,
@@ -1325,20 +1581,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       removeTimelineItem,
       addMood,
       deleteVolunteer,
-      autoScheduleMany, notifyVolunteers, clearAssignments, markNotificationRead,
+      autoScheduleMany, notifyVolunteers, markReminderSent, clearAssignments, markNotificationRead,
       markAllNotificationsRead,
       addDepartment, updateDepartment, deleteDepartment, addPosition, updatePosition,
       deletePosition, saveTeam, deleteTeam, saveTag, deleteTag,
     }),
     [
-      state, toasts, toast, dismissToast, login, logout, resetDemo, updateSettings,
+      state, toasts, toast, dismissToast, login, logout, resetDemo, cloudApi, updateSettings,
       addVolunteer, updateVolunteer, advanceStage, setVolunteerBlockedDates, createEvents,
       cloneEvent, updateEvent, setEventStatus, addNeed, autoSchedule, assignVolunteer,
       removeAssignment, setAssignmentStatus, checkIn, requestSwap, resolveSwap, addSong,
       updateSong, deleteSong, cacheGlobalSong, addSongToEvent, addSetlistItem,
       removeSetlistItem, moveSetlistItem, addTimelineItem, removeTimelineItem, addMood,
       deleteVolunteer,
-      autoScheduleMany, notifyVolunteers, clearAssignments, markNotificationRead,
+      autoScheduleMany, notifyVolunteers, markReminderSent, clearAssignments, markNotificationRead,
       markAllNotificationsRead,
       addDepartment, updateDepartment, deleteDepartment, addPosition, updatePosition,
       deletePosition, saveTeam, deleteTeam, saveTag, deleteTag,

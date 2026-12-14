@@ -17,34 +17,40 @@ import {
 const NAV = [
   { path: '/inicio', label: 'Início', icon: 'home' },
   { path: '/escalas', label: 'Escalas', icon: 'calendar' },
+  { path: '/pessoas', label: 'Pessoas', icon: 'users' },
   { path: '/musica', label: 'Música', icon: 'music' },
+  { path: '/lembretes', label: 'Lembretes', icon: 'bell' },
 ];
 
 const TITLES: Record<string, string> = {
   '/inicio': 'Início',
   '/escalas': 'Escalas',
   '/pessoas': 'Pessoas',
+  '/meu-cadastro': 'Meu cadastro',
   '/musica': 'Música',
   '/organizacao': 'Organização',
   '/notificacoes': 'Notificações',
+  '/lembretes': 'Lembretes',
   '/configuracoes': 'Configurações',
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { state, toasts, dismissToast, logout, resetDemo, login, setEventStatus } = useApp();
-  const navItems = NAV.filter((item) => {
-    if (item.path !== '/musica' || state.user?.role !== 'volunteer') return true;
-    const mine = state.volunteers.find((v) => v.id === state.user?.volunteerId);
-    const depts = state.departments.filter((d) => mine?.departmentIds.includes(d.id));
-    return !depts.length || depts.some((d) => deptSettings(d, state.settings).showMusicMenu);
-  });
+  const { state, toasts, dismissToast, logout, resetDemo, login, setEventStatus, cloud } = useApp();
+  const isVolunteerUser = state.user?.role === 'volunteer';
+  const navItems = isVolunteerUser
+    ? [
+        { path: '/inicio', label: 'Início', icon: 'home' },
+        { path: '/escalas', label: 'Escalas', icon: 'calendar' },
+        { path: '/meu-cadastro', label: 'Meu cadastro', icon: 'users' },
+      ]
+    : NAV;
   const route = useRoute();
   const [profileOpen, setProfileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
 
   const title =
     Object.entries(TITLES).find(([path]) => route === path || route.startsWith(`${path}/`))?.[1] ??
-    'Servir';
+    'Servir Voluntários';
 
   const today = todayISO();
   const pendingSwaps = useMemo(
@@ -97,8 +103,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <button type="button" className="brand" onClick={() => navigate('/inicio')}>
           <BrandMark />
           <span className="brand-copy">
-            <strong>Servir</strong>
-            <small>escala de voluntários</small>
+            <strong>Servir Voluntários</strong>
+            <small>{state.settings.orgName}</small>
           </span>
         </button>
 
@@ -163,9 +169,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Icon name="chevronDown" size={16} />
           </button>
           <div className="sidebar-actions">
-            <button type="button" className="link-btn" onClick={() => resetDemo()}>
-              Restaurar demo
-            </button>
+            {!cloud.enabled && (
+              <button type="button" className="link-btn" onClick={() => resetDemo()}>
+                Restaurar demo
+              </button>
+            )}
             <button type="button" className="link-btn" onClick={handleLogout}>
               Sair
             </button>
@@ -177,7 +185,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="topbar no-print">
           <button type="button" className="topbar-brand" onClick={() => navigate('/inicio')}>
             <BrandMark size={32} />
-            <strong>Servir</strong>
+            <strong>Servir Voluntários</strong>
           </button>
 
           <div className="topbar-title">
@@ -261,7 +269,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         className="notification-item"
                         onClick={() => {
                           setBellOpen(false);
-                          navigate('/pessoas?tab=aniversariantes');
+                          navigate(isVolunteerUser ? '/inicio' : '/pessoas?tab=aniversariantes');
                         }}
                       >
                         <span className="notification-icon tone-success">
@@ -312,7 +320,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Avatar name={state.user?.name ?? 'Servir'} size={34} />
                 <span className="profile-chip-copy">
                   <strong>{state.user?.name?.split(' ')[0]}</strong>
-                  <small>{state.user?.role === 'master' ? 'Master' : state.user?.role === 'leader' ? 'Líder' : 'Voluntária'}</small>
+                  <small>{state.user?.role === 'master' ? 'Master' : state.user?.role === 'leader' ? 'Líder' : 'Voluntário'}</small>
                 </span>
                 <Icon name="chevronDown" size={15} />
               </button>
@@ -320,6 +328,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <>
                   <div className="popover-scrim" onClick={() => setProfileOpen(false)} />
                   <div className="popover profile-popover">
+                    {cloud.enabled && (
+                      <div className="popover-head">
+                        <strong>{state.user?.name}</strong>
+                        <small style={{ display: 'block', color: 'var(--muted)' }}>{state.user?.email}</small>
+                        <small style={{ display: 'block', color: 'var(--muted)' }}>{state.user?.title}</small>
+                      </div>
+                    )}
+                    {!cloud.enabled && (
+                      <>
                     <div className="popover-head">
                       <strong>Perfil de demonstração</strong>
                     </div>
@@ -353,19 +370,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         setProfileOpen(false);
                       }}
                     >
-                      <Icon name="heart" size={17} /> Voluntária
+                      <Icon name="heart" size={17} /> Voluntário
                       {state.user?.role === 'volunteer' && <Icon name="check" size={15} />}
                     </button>
-                    <button
-                      type="button"
-                      className="menu-item"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        navigate('/perfil');
-                      }}
-                    >
-                      <Icon name="user" size={17} /> Meus dados
-                    </button>
+                      </>
+                    )}
                     <button type="button" className="menu-item danger" onClick={handleLogout}>
                       <Icon name="logout" size={17} /> Sair da conta
                     </button>

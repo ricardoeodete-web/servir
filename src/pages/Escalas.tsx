@@ -185,7 +185,7 @@ export function EscalasPage() {
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => navigate(canManage ? '/pessoas' : '/pessoas?tab=cuidado')}
+              onClick={() => navigate(canManage ? '/pessoas' : '/meu-cadastro')}
             >
               <Icon name="users" size={17} />
               {canManage ? 'Equipe' : 'Minha disponibilidade'}

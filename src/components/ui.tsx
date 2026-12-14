@@ -2,16 +2,21 @@ import React, { useEffect } from 'react';
 import type { VolunteerStage } from '../types';
 import { avatarHue, cx, initials, stageLabel } from '../lib/utils';
 import { Icon } from './Icons';
+import { useApp } from '../store/AppStore';
 
 export function Avatar({
   name,
   size = 40,
   className,
+  src,
 }: {
   name: string;
   size?: number;
   className?: string;
+  src?: string;
 }) {
+  const { state } = useApp();
+  const photo = src ?? state.volunteers.find((v) => v.name === name)?.photo;
   const hue = avatarHue(name);
   return (
     <span
@@ -24,7 +29,7 @@ export function Avatar({
       }}
       title={name}
     >
-      {initials(name)}
+      {photo ? <img src={photo} alt={name} className="avatar-img" /> : initials(name)}
     </span>
   );
 }
@@ -142,7 +147,11 @@ export function Modal({
   children,
   footer,
   wide = false,
+  className,
+  actions,
 }: {
+  className?: string;
+  actions?: React.ReactNode;
   open: boolean;
   onClose: () => void;
   title: string;
@@ -174,15 +183,18 @@ export function Modal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={cx('modal', wide && 'modal-wide')} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={cx('modal', wide && 'modal-wide', className)} role="dialog" aria-modal="true" aria-label={title}>
         <header className="modal-head">
           <div>
             <h3>{title}</h3>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
-            <Icon name="x" size={18} />
-          </button>
+          <div className="modal-head-actions">
+            {actions}
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
+              <Icon name="x" size={18} />
+            </button>
+          </div>
         </header>
         <div className="modal-body">{children}</div>
         {footer && <footer className="modal-foot">{footer}</footer>}

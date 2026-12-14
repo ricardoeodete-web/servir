@@ -39,7 +39,12 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
   const [duplicateDate, setDuplicateDate] = useState(() => addDaysISO(todayISO(), 7));
 
   const user = state.user!;
-  const canManage = user.role !== 'volunteer';
+  const isDeptLeaderWithMusic = user.role === 'volunteer' && user.volunteerId &&
+    event.departmentIds.some(deptId => {
+      const dept = state.departments.find(d => d.id === deptId);
+      return dept && dept.canScheduleMusic && dept.leaderIds?.includes(user.volunteerId);
+    });
+  const canManage = user.role !== 'volunteer' || isDeptLeaderWithMusic;
 
   const visibleDepartmentIds = useMemo(() => {
     if (user.role !== 'leader' || !user.departmentIds?.length) return null;

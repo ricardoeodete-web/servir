@@ -1,3 +1,4 @@
+import { LOGO_URL } from '../assets/logo';
 import React from 'react';
 import { useApp } from '../store/AppStore';
 
@@ -57,6 +58,13 @@ const paths: Record<string, React.ReactNode> = {
   chevronLeft: <path d="M15 18l-6-6 6-6" />,
   chevronRight: <path d="M9 18l6-6-6-6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
+  camera: (
+    <>
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
+  chevronUp: <path d="M6 15l6-6 6 6" />,
   check: <path d="M20 6L9 17l-5-5" />,
   x: <path d="M18 6L6 18M6 6l12 12" />,
   clock: (
@@ -330,6 +338,13 @@ const paths: Record<string, React.ReactNode> = {
   ),
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />,
   circle: <circle cx="12" cy="12" r="8" />,
+  history: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
   user: (
     <>
       <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
@@ -376,17 +391,8 @@ export function BrandMark({ size = 38 }: { size?: number }) {
     );
   }
   return (
-    <span className="brand-mark" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} fill="none">
-        <path
-          d="M5 12.5l4.2 4.2L19 6.8"
-          stroke="#fff"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+    <span className="brand-mark brand-default" style={{ width: size, height: size, padding: Math.round(size * 0.14) }}>
+      <img src={LOGO_URL} alt="Servir Voluntários" width={size} height={size} />
     </span>
   );
 }
-

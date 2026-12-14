@@ -1,4 +1,4 @@
-import type { AppState, Assignment, ChurchEvent, Settings, Volunteer } from '../types';
+import type { Assignment, ChurchEvent, Position, Settings, Volunteer } from '../types';
 
 export const DEFAULT_REMINDER_1 = `Lembrete:
 
@@ -87,7 +87,7 @@ export interface ReminderItem {
 }
 
 /** Todos os lembretes dos eventos que ainda vão acontecer (devidos, programados e já enviados). */
-export function buildReminders(state: AppState, now = new Date()): ReminderItem[] {
+export function buildReminders(state: { settings: Settings; events: ChurchEvent[]; volunteers: Volunteer[]; positions: Position[] }, now = new Date()): ReminderItem[] {
   const cfg = reminderConfig(state.settings);
   const items: ReminderItem[] = [];
   for (const event of state.events) {

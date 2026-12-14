@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { Assignment, ChurchEvent, Position, Volunteer } from '../types';
 import { useApp } from '../store/AppStore';
 import { cx, fmtDateShort, fmtWeekday } from '../lib/utils';
-import { Modal } from './ui';
+import { Modal, Avatar } from './ui';
+import { navigate } from '../router';
 import { Icon } from './Icons';
 import { ScaleHealth } from './ScaleHealth';
 
@@ -50,6 +51,22 @@ export function ScaleGrid({
   const [filterOpen, setFilterOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [dark, setDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('servir-grid-theme') !== 'light';
+    } catch {
+      return true;
+    }
+  });
+  const toggleDark = () =>
+    setDark((v) => {
+      try {
+        localStorage.setItem('servir-grid-theme', v ? 'light' : 'dark');
+      } catch {
+        // sem storage
+      }
+      return !v;
+    });
 
   const events = useMemo(
     () =>
@@ -123,9 +140,70 @@ export function ScaleGrid({
       open={open}
       onClose={onClose}
       wide
-      title={`Escalar ${events.length} evento${events.length === 1 ? '' : 's'}`}
-      subtitle="Escolha quem serve em cada função. Cada mudança é salva automaticamente."
+      className={cx('grid-modal', dark && 'grid-dark')}
+      title="Escalas"
+      actions={
+        <>
+          <button
+            type="button"
+            className="icon-btn grid-head-btn"
+            aria-label="Histórico de avisos"
+            title="Histórico de avisos"
+            onClick={() => {
+              onClose();
+              navigate('/notificacoes');
+            }}
+          >
+            <Icon name="history" size={20} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn grid-head-btn"
+            aria-label={dark ? 'Tema claro' : 'Tema escuro'}
+            title={dark ? 'Tema claro' : 'Tema escuro'}
+            onClick={toggleDark}
+          >
+            <Icon name={dark ? 'sun' : 'moon'} size={19} />
+          </button>
+        </>
+      }
     >
+      <div className="grid-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          className="grid-tab"
+          onClick={() => {
+            if (events[0]) {
+              onClose();
+              navigate(`/escalas/${events[0].id}`);
+            }
+          }}
+        >
+          <Icon name="info" size={24} />
+          Informações
+        </button>
+        <button type="button" role="tab" aria-selected="true" className="grid-tab is-active">
+          <Icon name="users" size={24} />
+          Escalas
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          className="grid-tab"
+          onClick={() => {
+            if (events[0]) {
+              onClose();
+              navigate(`/escalas/${events[0].id}`);
+            }
+          }}
+        >
+          <Icon name="music" size={24} />
+          Músicas
+        </button>
+      </div>
       <div className="grid-toolbar">
         <button type="button" className="btn btn-outline-brand btn-block" onClick={() => setHealthOpen(true)}>
           <Icon name="chart" size={17} /> Saúde da escala
@@ -213,8 +291,27 @@ export function ScaleGrid({
                 <th className="sticky-col">Funções</th>
                 {events.map((e) => (
                   <th key={e.id}>
-                    <strong>{fmtWeekday(e.date)}, {fmtDateShort(e.date)} · {e.startTime}</strong>
+                    <strong className="col-when">{fmtWeekday(e.date)}, {fmtDateShort(e.date)} · {e.startTime}</strong>
                     <small>{e.title}</small>
+                    <div className="col-tools">
+                      <label className="col-team">
+                        <span>{deptFilter === 'all' ? 'Equipe' : state.departments.find((d) => d.id === deptFilter)?.name}</span>
+                        <Icon name="chevronDown" size={18} />
+                        <select
+                          aria-label="Filtrar por equipe"
+                          value={deptFilter}
+                          onChange={(event) => setDeptFilter(event.target.value)}
+                        >
+                          <option value="all">Todas as equipes</option>
+                          {state.departments.map((d) => (
+                            <option key={d.id} value={d.id}>{d.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <button type="button" className="col-edit" aria-label={`Abrir ${e.title}`} onClick={() => navigate(`/escalas/${e.id}`)}>
+                        <Icon name="edit" size={17} />
+                      </button>
+                    </div>
                   </th>
                 ))}
               </tr>
@@ -226,10 +323,9 @@ export function ScaleGrid({
                   <tr key={row.key}>
                     <th
                       className="sticky-col role-cell"
-                      style={{ background: `${dept?.color ?? '#6c4cf1'}22`, borderLeft: `4px solid ${dept?.color ?? '#6c4cf1'}` }}
+                      style={{ background: `${dept?.color ?? '#6c4cf1'}55` }}
                     >
                       {row.position.name}
-                      <small>{dept?.name}</small>
                     </th>
                     {events.map((e) => {
                       const needed = e.needs
@@ -242,8 +338,11 @@ export function ScaleGrid({
                         const options = eligible(e, row.position);
                         return (
                           <td key={e.id}>
+                            <label className="cell-empty">
+                              <Icon name="search" size={20} />
+                              <span>Voluntário</span>
                             <select
-                              className="input input-sm cell-select"
+                              className="cell-select-native"
                               value=""
                               aria-label={`${row.position.name} em ${fmtDateShort(e.date)}`}
                               onChange={(ev) => {
@@ -260,6 +359,7 @@ export function ScaleGrid({
                                 </option>
                               ))}
                             </select>
+                            </label>
                           </td>
                         );
                       }
@@ -272,7 +372,9 @@ export function ScaleGrid({
                       return (
                         <td key={e.id}>
                           <span className="cell-person" title={STATE_LABEL[st]}>
-                            <i className={cx('dot', `s-${st}`)} />
+                            <span className={cx('cell-avatar', `ring-${st}`)}>
+                              <Avatar name={volunteer?.name ?? '?'} size={34} />
+                            </span>
                             <span className="cell-name">{volunteer?.name ?? '—'}</span>
                             {blocked && <Icon name="calendarX" size={14} className="cell-blocked" />}
                             <button
