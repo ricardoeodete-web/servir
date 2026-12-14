@@ -11,3 +11,17 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </AppProvider>
   </React.StrictMode>,
 );
+
+// Registra o Service Worker para PWA (funciona offline e permite instalação)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/servir/sw.js').then(
+      (registration) => {
+        console.log('SW registrado com sucesso:', registration.scope);
+      },
+      (error) => {
+        console.log('Falha ao registrar SW:', error);
+      },
+    );
+  });
+}

@@ -101,6 +101,12 @@ export interface Volunteer {
   education?: string;
   profession?: string;
   availability?: AvailabilityPeriod[];
+  /** Foto de perfil (data URL JPEG 256px). */
+  photo?: string;
+  /** Confirmação automática da escala */
+  autoConfirm?: boolean;
+  /** Disponibilidade semanal por dia (0=domingo...6=sábado) */
+  weekAvailability?: Record<number, { on: boolean; periods: AvailabilityPeriod[] }>;
 }
 
 export type AvailabilityPeriod = 'dia_inteiro' | 'manha' | 'tarde' | 'noite';
@@ -124,6 +130,8 @@ export interface Assignment {
   status: AssignmentStatus;
   /** false = escalado, mas o voluntário ainda não foi avisado. */
   notified?: boolean;
+  /** Quando cada lembrete de WhatsApp foi enviado (ISO). */
+  reminders?: { r1?: string; r2?: string };
 }
 
 export interface SwapRequest {
@@ -245,6 +253,12 @@ export interface Settings {
   allowSwaps: boolean;
   swapNoticeHours: number;
   reminderHours: number;
+  /** Lembretes de escala por WhatsApp (1º e 2º aviso). */
+  autoReminders?: boolean;
+  reminder1Hours?: number;
+  reminder2Hours?: number;
+  reminder1Text?: string;
+  reminder2Text?: string;
   whatsapp: boolean;
   publicRanking: boolean;
   primaryColor: string;
