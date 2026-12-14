@@ -15,7 +15,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 // Registra o Service Worker para PWA (funciona offline e permite instalação)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/servir/sw.js').then(
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).then(
       (registration) => {
         console.log('SW registrado com sucesso:', registration.scope);
       },
