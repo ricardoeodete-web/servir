@@ -28,6 +28,10 @@ export interface Department {
   icon: string;
   description?: string;
   settings?: Partial<DepartmentSettings>;
+  /** Voluntários que administram este departamento (podem editar escalas). */
+  leaderIds: string[];
+  /** Quando true, voluntários deste departamento podem escalar músicas nos eventos. */
+  canScheduleMusic: boolean;
 }
 
 export interface Team {
@@ -79,6 +83,8 @@ export interface Volunteer {
   points: number;
   joinedAt: string;
   blockedDates: BlockedDate[];
+  /** Dias da semana disponíveis e turnos: { segunda: ['manha', 'tarde'], ... } */
+  weeklyAvailability?: Record<string, string[]>;
   /** Observações internas (não aparecem para o voluntário). Até 2000 caracteres. */
   notes?: string;
   /** Data de nascimento completa (AAAA-MM-DD); `birthday` guarda só MM-DD. */
@@ -93,14 +99,8 @@ export interface Volunteer {
   linkedin?: string;
   facebook?: string;
   education?: string;
-  degree?: string;
-  /** Foto de perfil (data URL JPEG 256px). */
-  photo?: string;
-  roleStatus?: Record<string, 'validado' | 'em_triagem'>;
   profession?: string;
   availability?: AvailabilityPeriod[];
-  /** 0 = domingo ... 6 = sábado. Ausente = disponível o dia inteiro. */
-  weekAvailability?: Record<number, { on: boolean; periods: AvailabilityPeriod[] }>;
 }
 
 export type AvailabilityPeriod = 'dia_inteiro' | 'manha' | 'tarde' | 'noite';
@@ -124,8 +124,6 @@ export interface Assignment {
   status: AssignmentStatus;
   /** false = escalado, mas o voluntário ainda não foi avisado. */
   notified?: boolean;
-  /** Quando cada lembrete de WhatsApp foi enviado (ISO). */
-  reminders?: { r1?: string; r2?: string };
 }
 
 export interface SwapRequest {
@@ -247,12 +245,6 @@ export interface Settings {
   allowSwaps: boolean;
   swapNoticeHours: number;
   reminderHours: number;
-  /** Lembretes de escala por WhatsApp (1º e 2º aviso). */
-  autoReminders?: boolean;
-  reminder1Hours?: number;
-  reminder2Hours?: number;
-  reminder1Text?: string;
-  reminder2Text?: string;
   whatsapp: boolean;
   publicRanking: boolean;
   primaryColor: string;

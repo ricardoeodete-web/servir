@@ -22,58 +22,23 @@ const PROFILES = [
   {
     role: 'volunteer' as const,
     icon: 'heart',
-    title: 'Voluntário',
+    title: 'Voluntária',
     name: 'Mariana Souza',
     text: 'Confirma escala, check-in e disponibilidade.',
   },
 ];
 
 export function LoginPage() {
-  const { login, toast, cloud } = useApp();
-  const [mode, setMode] = useState<'entrar' | 'criar' | 'recuperar'>('entrar');
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; kind: 'error' | 'ok' } | null>(null);
-  const [email, setEmail] = useState(cloud.enabled ? '' : 'daniel@servir.app');
-  const [password, setPassword] = useState(cloud.enabled ? '' : 'servir123');
+  const { login, toast } = useApp();
+  const [email, setEmail] = useState('daniel@servir.app');
+  const [password, setPassword] = useState('servir123');
   const [entering, setEntering] = useState(false);
 
   const enter = (role: 'master' | 'leader' | 'volunteer') => {
     setEntering(true);
     login(role);
-    toast('Bem-vindo(a) ao Servir Voluntários!');
+    toast('Bem-vindo(a) ao Servir!');
     navigate('/inicio');
-  };
-
-  const submitCloud = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setMessage(null);
-    setBusy(true);
-    try {
-      if (mode === 'entrar') {
-        await cloud.signIn(email, password);
-        toast('Bem-vindo(a) ao Servir Voluntários!');
-        navigate('/inicio');
-      } else if (mode === 'criar') {
-        if (!name.trim()) throw new Error('Informe seu nome.');
-        const result = await cloud.signUp(name, email, password);
-        if (result === 'confirm') {
-          setMode('entrar');
-          setMessage({ kind: 'ok', text: 'Cadastro criado! Abra o link que enviamos ao seu e-mail e depois entre aqui.' });
-        } else {
-          toast('Conta criada. Bem-vindo(a) ao Servir Voluntários!');
-          navigate('/inicio');
-        }
-      } else {
-        await cloud.recover(email);
-        setMode('entrar');
-        setMessage({ kind: 'ok', text: 'Se o e-mail existir, enviamos um link para criar uma nova senha.' });
-      }
-    } catch (error) {
-      setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'Não foi possível concluir.' });
-    } finally {
-      setBusy(false);
-    }
   };
 
   return (
@@ -83,8 +48,8 @@ export function LoginPage() {
           <span className="brand brand-inverse">
             <BrandMark size={42} />
             <span className="brand-copy">
-              <strong>Servir Voluntários</strong>
-              <small>Igreja Amor e Fé</small>
+              <strong>Servir</strong>
+              <small>escala de voluntários</small>
             </span>
           </span>
           <span className="login-pill">
@@ -157,100 +122,12 @@ export function LoginPage() {
           <div className="login-card-head">
             <span className="login-mobile-brand">
               <BrandMark size={38} />
-              <strong>Servir Voluntários</strong>
+              <strong>Servir</strong>
             </span>
-            <h2>{cloud.enabled ? (mode === 'criar' ? 'Criar sua conta' : mode === 'recuperar' ? 'Recuperar senha' : 'Entrar na sua igreja') : 'Entrar na sua igreja'}</h2>
-            <p>
-              {cloud.enabled
-                ? mode === 'criar'
-                  ? 'O primeiro cadastro vira Administrador Master. Os demais entram como voluntários.'
-                  : 'Use o e-mail e a senha do seu cadastro.'
-                : 'Use qualquer e-mail e senha para explorar a demonstração.'}
-            </p>
+            <h2>Entrar na sua igreja</h2>
+            <p>Use qualquer e-mail e senha para explorar a demonstração.</p>
           </div>
 
-          {cloud.enabled ? (
-            cloud.status === 'loading' ? (
-              <p className="login-note" style={{ justifyContent: 'center', padding: '24px 0' }}>Entrando…</p>
-            ) : (
-              <form className="login-form" onSubmit={submitCloud}>
-                {message && (
-                  <p
-                    role="alert"
-                    className="login-note"
-                    style={{ color: message.kind === 'error' ? 'var(--danger, #c0392b)' : 'var(--success, #1e8e5a)' }}
-                  >
-                    {message.text}
-                  </p>
-                )}
-                {mode === 'criar' && (
-                  <label className="field">
-                    <span className="field-label">Nome completo</span>
-                    <input
-                      className="input"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      placeholder="Seu nome"
-                      autoComplete="name"
-                    />
-                  </label>
-                )}
-                <label className="field">
-                  <span className="field-label">E-mail</span>
-                  <span className="input-with-icon">
-                    <Icon name="mail" size={17} />
-                    <input
-                      className="input"
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="voce@igreja.com"
-                      autoComplete="email"
-                    />
-                  </span>
-                </label>
-                {mode !== 'recuperar' && (
-                  <label className="field">
-                    <span className="field-label">Senha</span>
-                    <span className="input-with-icon">
-                      <Icon name="shield" size={17} />
-                      <input
-                        className="input"
-                        type="password"
-                        required
-                        minLength={6}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="mínimo de 6 caracteres"
-                        autoComplete={mode === 'criar' ? 'new-password' : 'current-password'}
-                      />
-                    </span>
-                  </label>
-                )}
-                <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-                  {busy ? 'Aguarde…' : mode === 'criar' ? 'Criar conta' : mode === 'recuperar' ? 'Enviar link' : 'Entrar'}
-                </button>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                  {mode === 'entrar' ? (
-                    <>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setMode('criar'); setMessage(null); }}>
-                        Criar conta
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setMode('recuperar'); setMessage(null); }}>
-                        Esqueci a senha
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setMode('entrar'); setMessage(null); }}>
-                      Voltar para entrar
-                    </button>
-                  )}
-                </div>
-              </form>
-            )
-          ) : (
-          <>
           <form
             className="login-form"
             onSubmit={(event) => {
@@ -313,8 +190,6 @@ export function LoginPage() {
               </button>
             ))}
           </div>
-          </>
-          )}
 
           <p className="login-note">
             <Icon name="smartphone" size={14} />
@@ -322,8 +197,8 @@ export function LoginPage() {
           </p>
         </div>
         <footer className="login-footer">
-          <span>{cloud.enabled ? '© 2026 Servir Voluntários' : '© 2026 Servir Voluntários · demonstração local'}</span>
-          <span>{cloud.enabled ? 'Dados salvos com segurança na nuvem' : 'Dados salvos apenas no seu navegador'}</span>
+          <span>© 2026 Servir · demonstração local</span>
+          <span>Dados salvos apenas no seu navegador</span>
         </footer>
       </section>
     </div>

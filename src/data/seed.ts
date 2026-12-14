@@ -23,15 +23,12 @@ export const ORG_ID = 'org_servir';
 export const TODAY = todayISO();
 
 export const settings: Settings = {
-  orgName: 'Igreja Amor e Fé',
+  orgName: 'Igreja Comunidade Servir',
   maxOneEventPerDay: true,
   autoConfirm: false,
   allowSwaps: true,
   swapNoticeHours: 24,
   reminderHours: 18,
-  autoReminders: true,
-  reminder1Hours: 32,
-  reminder2Hours: 10,
   whatsapp: true,
   publicRanking: false,
   primaryColor: '#6c4cf1',
@@ -70,10 +67,18 @@ export const tags: Tag[] = [
 ];
 
 export const departments: Department[] = [
-  { id: 'louvor', name: 'Louvor', color: '#7c3aed', icon: 'music', description: 'Música e adoração' },
-  { id: 'midia', name: 'Mídia', color: '#0ea5e9', icon: 'video', description: 'Som, projeção e transmissão' },
-  { id: 'recepcao', name: 'Recepção', color: '#f59e0b', icon: 'users', description: 'Acolhimento e apoio' },
-  { id: 'infantil', name: 'Infantil', color: '#10b981', icon: 'heart', description: 'Ministério com crianças' },
+  {
+    id: 'louvor',
+    name: 'Louvor',
+    color: '#7c3aed',
+    icon: 'music',
+    description: 'Música e adoração',
+    leaderIds: ['v1'],
+    canScheduleMusic: true,
+  },
+  { id: 'midia', name: 'Mídia', color: '#0ea5e9', icon: 'video', description: 'Som, projeção e transmissão', leaderIds: [], canScheduleMusic: false },
+  { id: 'recepcao', name: 'Recepção', color: '#f59e0b', icon: 'users', description: 'Acolhimento e apoio', leaderIds: [], canScheduleMusic: false },
+  { id: 'infantil', name: 'Infantil', color: '#10b981', icon: 'heart', description: 'Ministério com crianças', leaderIds: [], canScheduleMusic: false },
 ];
 
 export const positions: Position[] = [

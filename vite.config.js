@@ -11,6 +11,7 @@ const deezerProxy = {
 
 export default defineConfig({
   plugins: [react()],
+  base: '/servir/',
   server: {
     port: 5173,
     open: true,

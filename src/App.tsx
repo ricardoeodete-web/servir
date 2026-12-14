@@ -12,9 +12,8 @@ import { PessoasPage } from './pages/Pessoas';
 import { MusicaPage } from './pages/Musica';
 import { SongDetailPage } from './pages/SongDetail';
 import { ConfiguracoesPage } from './pages/Configuracoes';
+import { PerfilVoluntarioPage } from './pages/PerfilVoluntario';
 import { OrganizacaoPage } from './pages/Organizacao';
-import { MeuCadastroPage } from './pages/Pessoas';
-import { LembretesPage } from './pages/Lembretes';
 import { NotificacoesPage } from './pages/Notificacoes';
 
 export function App() {
@@ -28,17 +27,9 @@ export function App() {
     if (user && path === '/login') navigate('/inicio');
   }, [user, path]);
 
-  const blockedForVolunteer =
-    user?.role === 'volunteer' &&
-    (path === '/musica' || path.startsWith('/musica/') || path === '/organizacao' || path === '/lembretes');
-  useEffect(() => {
-    if (blockedForVolunteer) navigate('/inicio');
-  }, [blockedForVolunteer]);
-
   if (!user) {
     return <LoginPage />;
   }
-  if (blockedForVolunteer) return null;
 
   let page: React.ReactNode;
 
@@ -54,16 +45,14 @@ export function App() {
     page = <MusicaPage />;
   } else if (path.startsWith('/musica/')) {
     page = <SongDetailPage songId={decodeURIComponent(path.slice('/musica/'.length))} />;
-  } else if (path === '/meu-cadastro') {
-    page = <MeuCadastroPage />;
   } else if (path === '/notificacoes') {
     page = <NotificacoesPage />;
-  } else if (path === '/lembretes') {
-    page = <LembretesPage />;
   } else if (path === '/organizacao') {
     page = <OrganizacaoPage />;
   } else if (path === '/configuracoes') {
     page = <ConfiguracoesPage />;
+  } else if (path === '/perfil') {
+    page = <PerfilVoluntarioPage />;
   } else {
     page = (
       <div className="panel">

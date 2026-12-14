@@ -12,7 +12,6 @@ import {
 } from '../components/ui';
 import { Icon } from '../components/Icons';
 import { AdvancedSettings } from '../components/AdvancedSettings';
-import { CloudAccess } from '../components/CloudAccess';
 
 type SettingsTab = 'geral' | 'regras' | 'notificacoes' | 'equipe' | 'permissoes' | 'avancado';
 
@@ -25,7 +24,7 @@ const COLOR_PRESETS = [
 ];
 
 export function ConfiguracoesPage() {
-  const { state, updateSettings, resetDemo, toast, logout, cloud } = useApp();
+  const { state, updateSettings, resetDemo, toast, logout } = useApp();
   const user = state.user!;
   const [tab, setTab] = useState<SettingsTab>('geral');
   const isMaster = user.role === 'master';
@@ -345,9 +344,6 @@ export function ConfiguracoesPage() {
                 label="Enviar confirmações e lembretes por WhatsApp"
                 description="A liderança recebe um link pronto para compartilhar no grupo ou no privado."
               />
-              <button type="button" className="btn btn-soft btn-block" onClick={() => navigate('/lembretes')}>
-                <Icon name="whatsapp" size={16} /> Lembretes de escala por WhatsApp (32h e 10h antes)
-              </button>
               <Field
                 label="Lembrete antes do evento (horas)"
                 hint={`Hoje: ${state.settings.reminderHours}h antes do início.`}
@@ -528,7 +524,7 @@ export function ConfiguracoesPage() {
               <header className="panel-head compact">
                 <div>
                   <h2>Perfil atual</h2>
-                  <p>{cloud.enabled ? "Conectado ao Supabase" : "Demonstração"}</p>
+                  <p>Demonstração</p>
                 </div>
               </header>
               <div className="current-user-card">
@@ -537,7 +533,7 @@ export function ConfiguracoesPage() {
                   <strong>{user.name}</strong>
                   <small>{user.email}</small>
                   <Badge tone={user.role === 'master' ? 'brand' : user.role === 'leader' ? 'info' : 'success'}>
-                    {user.role === 'master' ? 'Administrador Master' : user.role === 'leader' ? 'Líder' : 'Voluntário'}
+                    {user.role === 'master' ? 'Administrador Master' : user.role === 'leader' ? 'Líder' : 'Voluntária'}
                   </Badge>
                 </div>
               </div>
@@ -546,21 +542,18 @@ export function ConfiguracoesPage() {
               </button>
             </section>
 
-            {isMaster && cloud.enabled && <CloudAccess />}
-
             {isMaster && (
               <section className="panel danger-zone">
                 <header className="panel-head compact">
                   <div>
                     <h2>Zona de risco</h2>
-                    <p>{cloud.enabled ? 'Dados salvos no Supabase' : 'Dados salvos neste navegador'}</p>
+                    <p>Dados salvos neste navegador</p>
                   </div>
                 </header>
-                {!cloud.enabled && <p className="muted-text small">
+                <p className="muted-text small">
                   Restaurar a demonstração apaga alterações feitas neste navegador e recria escalas,
                   pessoas e músicas de exemplo.
-                </p>}
-                {!cloud.enabled && (
+                </p>
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm danger btn-block"
@@ -573,7 +566,6 @@ export function ConfiguracoesPage() {
                 >
                   <Icon name="refresh" size={15} /> Restaurar demonstração
                 </button>
-                )}
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm btn-block"

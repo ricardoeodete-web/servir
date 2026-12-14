@@ -417,6 +417,8 @@ function DepartmentEditor({
       description: department.description ?? '',
       color: department.color,
       icon: department.icon,
+      leaderIds: department.leaderIds ?? [],
+      canScheduleMusic: department.canScheduleMusic ?? false,
       rules: deptSettings(department, state.settings),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -426,6 +428,8 @@ function DepartmentEditor({
   const [description, setDescription] = useState(initial.description);
   const [color, setColor] = useState(initial.color);
   const [icon, setIcon] = useState(initial.icon);
+  const [leaderIds, setLeaderIds] = useState<string[]>(initial.leaderIds);
+  const [canScheduleMusic, setCanScheduleMusic] = useState(initial.canScheduleMusic);
   const [rules, setRules] = useState<DepartmentSettings>(initial.rules);
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState({ ...initial });
@@ -435,6 +439,8 @@ function DepartmentEditor({
     description !== saved.description ||
     color !== saved.color ||
     icon !== saved.icon ||
+    JSON.stringify(leaderIds) !== JSON.stringify(saved.leaderIds) ||
+    canScheduleMusic !== saved.canScheduleMusic ||
     JSON.stringify(rules) !== JSON.stringify(saved.rules);
 
   const set = <K extends keyof DepartmentSettings>(key: K, value: DepartmentSettings[K]) =>
@@ -446,10 +452,28 @@ function DepartmentEditor({
       description: description.trim(),
       color,
       icon,
+      leaderIds,
+      canScheduleMusic,
       settings: rules,
     });
-    setSaved({ name: name.trim() || department.name, description: description.trim(), color, icon, rules });
+    setSaved({
+      name: name.trim() || department.name,
+      description: description.trim(),
+      color,
+      icon,
+      leaderIds,
+      canScheduleMusic,
+      rules,
+    });
   };
+
+  const deptVolunteers = useMemo(
+    () =>
+      state.volunteers.filter((v) => v.departmentIds.includes(department.id) && v.active),
+    [state.volunteers, department.id],
+  );
+
+  const isLeader = (id: string) => leaderIds.includes(id);
 
   return (
     <div className="dept-editor">
@@ -467,6 +491,67 @@ function DepartmentEditor({
             <input className="input" value={description} disabled={!canEdit} onChange={(e) => setDescription(e.target.value)} />
           </Field>
           <AppearancePicker color={color} icon={icon} onColor={setColor} onIcon={setIcon} disabled={!canEdit} />
+        </div>
+      </section>
+
+      <section className="panel">
+        <header className="panel-head compact"><div><h2>Líderes do departamento</h2><p>Escolha os voluntários que administram este departamento.</p></div></header>
+        <div className="settings-form">
+          <Field label="Voluntários líderes">
+            <div className="member-pick">
+              {deptVolunteers.map((v) => {
+                const on = isLeader(v.id);
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className={cx('member-chip', on && 'is-on')}
+                    aria-pressed={on}
+                    disabled={!canEdit}
+                    onClick={() =>
+                      canEdit
+                        ? setLeaderIds((cur) =>
+                            on ? cur.filter((x) => x !== v.id) : [...cur, v.id]
+                          )
+                        : undefined
+                    }
+                  >
+                    <Avatar name={v.name} size={22} />
+                    {v.name}
+                    {on && <Icon name="check" size={13} />}
+                  </button>
+                );
+              })}
+              {!deptVolunteers.length && <span className="muted-text small">Nenhum voluntário neste departamento.</span>}
+            </div>
+            <p className="muted-text small">
+              Líderes podem editar as escalas deste departamento.{' '}
+              {department.name === 'Louvor' && (
+                <>
+                  <br />
+                  Quando marcado “Escalar música” abaixo, os líderes também podem adicionar músicas ao setlist dos eventos.
+                </>
+              )}
+            </p>
+            {canEdit && (
+              <div className="field-row">
+                <Field label="Escalar música nos eventos" hint="Permite que líderes deste departamento adicionem músicas ao setlist.">
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={canScheduleMusic}
+                      onChange={(e) => setCanScheduleMusic(e.target.checked)}
+                      disabled={!canEdit}
+                    />
+                    <span>
+                      <strong>Escalar música</strong>
+                      <small>Permitir adicionar músicas ao setlist dos eventos</small>
+                    </span>
+                  </label>
+                </Field>
+              </div>
+            )}
+          </Field>
         </div>
       </section>
 

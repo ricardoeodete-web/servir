@@ -26,12 +26,10 @@ import {
   Tabs,
 } from '../components/ui';
 import { Icon } from '../components/Icons';
-import { fileToAvatar } from '../lib/photo';
 
 type PeopleTab = 'voluntarios' | 'aniversariantes' | 'cuidado' | 'ranking';
 
-function initialTab(isVolunteer = false): PeopleTab {
-  if (isVolunteer) return 'cuidado';
+function initialTab(): PeopleTab {
   const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
   const tab = params.get('tab');
   if (tab === 'aniversariantes' || tab === 'cuidado' || tab === 'ranking') return tab;
@@ -42,7 +40,7 @@ export function PessoasPage() {
   const { state, advanceStage, updateVolunteer } = useApp();
   const user = state.user!;
   const canManage = user.role !== 'volunteer';
-  const [tab, setTab] = useState<PeopleTab>(() => initialTab(!canManage));
+  const [tab, setTab] = useState<PeopleTab>(initialTab);
   const [stageFilter, setStageFilter] = useState<'todos' | VolunteerStage>('todos');
   const [departmentFilter, setDepartmentFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -146,12 +144,12 @@ export function PessoasPage() {
         pill
         value={tab}
         onChange={(value) => setTab(value as PeopleTab)}
-        tabs={(canManage ? [
+        tabs={[
           { id: 'voluntarios', label: 'Voluntários', count: allScoped.length },
           { id: 'aniversariantes', label: 'Aniversariantes' },
           { id: 'cuidado', label: 'Cuidado', count: careEntries.filter((m) => m.wantsTalk).length },
           { id: 'ranking', label: 'Ranking' },
-        ] : [{ id: 'cuidado', label: 'Meu cuidado' }])}
+        ]}
       />
 
       {tab === 'voluntarios' && (
@@ -544,8 +542,6 @@ const COUNTRIES: Array<{ code: string; name: string; ddi: string }> = [
   { code: 'ES', name: 'Espanha', ddi: '34' },
 ];
 
-const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
-
 const PERIODS: Array<{ id: AvailabilityPeriod; label: string; icon: string }> = [
   { id: 'dia_inteiro', label: 'Dia inteiro', icon: 'clock' },
   { id: 'manha', label: 'Manhã', icon: 'sun' },
@@ -692,30 +688,22 @@ function BirthdaysPanel({
   );
 }
 
-export function VolunteerModal({
+function VolunteerModal({
   open,
   onClose,
   volunteer,
-  selfEdit = false,
 }: {
   open: boolean;
   onClose: () => void;
   volunteer: Volunteer | null;
-  selfEdit?: boolean;
 }) {
-  const { state, addVolunteer, updateVolunteer, deleteVolunteer, setVolunteerBlockedDates, toast } = useApp();
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [blockOpen, setBlockOpen] = useState(false);
-  const [blockDate, setBlockDate] = useState('');
-  const [blockReason, setBlockReason] = useState('');
+  const { state, addVolunteer, updateVolunteer, deleteVolunteer, toast } = useApp();
   const blank = useMemo(
     () => ({
       name: '', nickname: '', birthDate: '', gender: '' as '' | 'masculino' | 'feminino',
       maritalStatus: '' as NonNullable<Volunteer['maritalStatus']> | '',
       email: '', country: 'BR', ddi: '55', phone: '', instagram: '', linkedin: '', facebook: '',
-      photo: '', education: '', degree: '', profession: '', availability: [] as AvailabilityPeriod[],
-      roleStatus: {} as Record<string, 'validado' | 'em_triagem'>,
-      week: {} as NonNullable<Volunteer['weekAvailability']>,
+      education: '', profession: '', availability: [] as AvailabilityPeriod[],
       positionIds: [] as string[], tags: [] as string[],
       notes: '', stage: (state.settings.triage ? 'triagem' : 'a_validar') as VolunteerStage, active: true,
     }),
@@ -731,9 +719,7 @@ export function VolunteerModal({
           gender: v.gender ?? '', maritalStatus: v.maritalStatus ?? '',
           email: v.email, country: v.country ?? 'BR', ddi: v.ddi ?? '55', phone: v.phone,
           instagram: v.instagram ?? '', linkedin: v.linkedin ?? '', facebook: v.facebook ?? '',
-          photo: v.photo ?? '', education: v.education ?? '', degree: v.degree ?? '', profession: v.profession ?? '',
-          roleStatus: v.roleStatus ?? {},
-          week: v.weekAvailability ?? {},
+          education: v.education ?? '', profession: v.profession ?? '',
           availability: v.availability ?? [], positionIds: v.positionIds, tags: v.tags,
           notes: v.notes ?? '', stage: v.stage, active: v.active,
         }
@@ -752,10 +738,6 @@ export function VolunteerModal({
     setSaved(initial);
     setTagInput('');
     setOpenSection('pessoais');
-    setPickerOpen(false);
-    setBlockOpen(false);
-    setBlockDate('');
-    setBlockReason('');
     setConfirmDelete(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, volunteer]);
@@ -833,10 +815,6 @@ export function VolunteerModal({
       linkedin: form.linkedin.trim() || undefined,
       facebook: form.facebook.trim() || undefined,
       education: form.education || undefined,
-      degree: form.degree.trim() || undefined,
-      photo: form.photo || undefined,
-      roleStatus: form.roleStatus,
-      weekAvailability: form.week,
       profession: form.profession.trim() || undefined,
       availability: form.availability,
       notes: form.notes.trim() || undefined,
@@ -874,7 +852,7 @@ export function VolunteerModal({
       wide
       footer={
         <>
-          {volunteer && !selfEdit &&
+          {volunteer &&
             (confirmDelete ? (
               <span className="confirm-inline">
                 <button
@@ -905,56 +883,6 @@ export function VolunteerModal({
         </>
       }
     >
-      <div className="photo-box">
-        <Avatar name={form.name || 'Novo voluntário'} size={92} src={form.photo || undefined} />
-        <div className="photo-actions">
-          <label className="btn btn-soft btn-sm">
-            <Icon name="image" size={16} /> Escolher foto
-            <input
-              id="vol-photo-file"
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (!file) return;
-                try {
-                  set('photo', await fileToAvatar(file));
-                } catch (err) {
-                  toast((err as Error).message, 'error');
-                }
-              }}
-            />
-          </label>
-          <label className="btn btn-soft btn-sm">
-            <Icon name="camera" size={16} /> Tirar selfie
-            <input
-              id="vol-photo-selfie"
-              type="file"
-              accept="image/*"
-              capture="user"
-              hidden
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (!file) return;
-                try {
-                  set('photo', await fileToAvatar(file));
-                } catch (err) {
-                  toast((err as Error).message, 'error');
-                }
-              }}
-            />
-          </label>
-          {form.photo && (
-            <button type="button" className="btn btn-ghost btn-sm danger" onClick={() => set('photo', '')}>
-              <Icon name="trash" size={15} /> Remover
-            </button>
-          )}
-        </div>
-      </div>
-
       <div className="profile-sections">
         <Section title="Dados pessoais" open={openSection === 'pessoais'} onToggle={() => toggleSection('pessoais')}>
           <div className="form-grid">
@@ -1047,209 +975,77 @@ export function VolunteerModal({
                 {EDUCATION.map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
             </Field>
-            <Field label="Formação acadêmica">
-              <input id="vol-degree" className="input" value={form.degree} onChange={(e) => set('degree', e.target.value)} placeholder="Ex.: Administração, Teologia..." />
-            </Field>
             <Field label="Profissão">
               <input id="vol-job" className="input" value={form.profession} onChange={(e) => set('profession', e.target.value)} />
             </Field>
           </div>
         </Section>
 
-        <Section title="Disponibilidade e data de bloqueio" open={openSection === 'disp'} onToggle={() => toggleSection('disp')}>
-          {volunteer ? (
-            <div className="block-editor">
-              <button type="button" className="btn btn-outline-brand btn-block" onClick={() => setBlockOpen((v) => !v)}>
-                <Icon name="plus" size={16} /> Adicionar bloqueio de data
-              </button>
-              {(state.volunteers.find((x) => x.id === volunteer.id)?.blockedDates ?? []).length === 0 && (
-                <p className="muted-text small">Nenhuma data bloqueada. A pessoa está disponível.</p>
-              )}
-              {(state.volunteers.find((x) => x.id === volunteer.id)?.blockedDates ?? [])
-                .slice()
-                .sort((a, b) => a.date.localeCompare(b.date))
-                .map((b) => (
-                  <div key={b.date} className="blocked-row">
-                    <span className="blocked-date"><Icon name="calendar" size={15} /> {b.date.split('-').reverse().join('/')}</span>
-                    <span className="blocked-reason">{b.reason || 'Sem justificativa'}</span>
-                    <button
-                      type="button"
-                      className="icon-btn danger"
-                      aria-label="Remover bloqueio"
-                      onClick={() =>
-                        setVolunteerBlockedDates(
-                          volunteer.id,
-                          (state.volunteers.find((x) => x.id === volunteer.id)?.blockedDates ?? []).filter((x) => x.date !== b.date),
-                        )
-                      }
-                    >
-                      <Icon name="trash" size={15} />
-                    </button>
-                  </div>
-                ))}
-              {blockOpen && (
-              <div className="block-add">
-                <input id="vol-block-date" type="date" className="input" value={blockDate} onChange={(e) => setBlockDate(e.target.value)} />
-                <input id="vol-block-reason" className="input" placeholder="Motivo (opcional)" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} />
-                <button
-                  type="button"
-                  className="btn btn-soft"
-                  disabled={!blockDate}
-                  onClick={() => {
-                    const cur = state.volunteers.find((x) => x.id === volunteer.id)?.blockedDates ?? [];
-                    setVolunteerBlockedDates(volunteer.id, [...cur.filter((x) => x.date !== blockDate), { date: blockDate, reason: blockReason.trim() || undefined }]);
-                    setBlockDate('');
-                    setBlockReason('');
-                  }}
-                >
-                  Bloquear data
-                </button>
-              </div>
-              )}
-            </div>
-          ) : (
-            <p className="muted-text small">Depois de salvar o cadastro, você poderá bloquear datas.</p>
-          )}
-          <div className="week-avail">
-            <h4>Dias disponíveis</h4>
-            {WEEKDAYS.map((name, dow) => {
-              const cfg = form.week[dow] ?? { on: true, periods: ['dia_inteiro' as AvailabilityPeriod] };
-              const setCfg = (next: { on: boolean; periods: AvailabilityPeriod[] }) => set('week', { ...form.week, [dow]: next });
-              const togglePeriodDay = (id: AvailabilityPeriod) => {
-                if (id === 'dia_inteiro') return setCfg({ ...cfg, periods: ['dia_inteiro'] });
-                const without = cfg.periods.filter((x) => x !== 'dia_inteiro');
-                const next = without.includes(id) ? without.filter((x) => x !== id) : [...without, id];
-                setCfg({ ...cfg, periods: next.length ? next : ['dia_inteiro'] });
-              };
+        <Section title="Disponibilidade" open={openSection === 'disp'} onToggle={() => toggleSection('disp')}>
+          <p className="muted-text small">Em quais períodos a pessoa costuma poder servir?</p>
+          <div className="period-row">
+            {PERIODS.map((p) => {
+              const on = form.availability.includes(p.id);
               return (
-                <div key={dow} className={cx('week-card', !cfg.on && 'is-off')}>
-                  <div className="week-card-head">
-                    <strong>{name}</strong>
-                    <button type="button" role="switch" aria-checked={cfg.on} aria-label={`Disponível ${name}`} className={cx('week-radio', cfg.on && 'is-on')} onClick={() => setCfg({ ...cfg, on: !cfg.on })} />
-                  </div>
-                  {cfg.on && (
-                    <div className="period-row">
-                      {PERIODS.map((p) => {
-                        const on = cfg.periods.includes(p.id);
-                        return (
-                          <button key={p.id} type="button" aria-pressed={on} className={cx('period-chip', on && 'is-on')} onClick={() => togglePeriodDay(p.id)}>
-                            <Icon name={p.icon} size={16} /> {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                <button key={p.id} type="button" aria-pressed={on} className={cx('period-chip', on && 'is-on')} onClick={() => togglePeriod(p.id)}>
+                  <Icon name={p.icon} size={16} /> {p.label}
+                </button>
               );
             })}
           </div>
         </Section>
 
-        {!selfEdit && (
-        <>
         <Section title="Tags e funções" open={openSection === 'funcoes'} onToggle={() => toggleSection('funcoes')}>
           <div className="form-grid">
             <div className="span-2">
-              <span className="field-label">Funções do voluntário</span>
+              <span className="field-label">Funções (uma pessoa pode servir em várias)</span>
               <p className="muted-text small">
-                O número é a prioridade (1 = P1, 2 = P2...). A escala automática usa essa ordem. Use as setas para reordenar.
+                A ordem em que você marca define a prioridade: P1 é a função principal, depois P2, P3. A escala automática segue essa ordem.
+                {form.positionIds.length > 0 && (
+                  <>
+                    {' '}
+                    <strong>
+                      {form.positionIds
+                        .map((id, i) => `P${i + 1} ${state.positions.find((x) => x.id === id)?.name ?? ''}`)
+                        .join(' · ')}
+                    </strong>
+                  </>
+                )}
               </p>
-              <button type="button" className="btn btn-outline-brand btn-block" onClick={() => setPickerOpen((v) => !v)}>
-                Adicionar função <Icon name="plus" size={16} />
-              </button>
-              <ul className="role-list">
-                {form.positionIds.map((id, i) => {
-                  const pos = state.positions.find((x) => x.id === id);
-                  const dept = state.departments.find((d) => d.id === pos?.departmentId);
-                  const status = form.roleStatus[id] ?? 'validado';
-                  const move = (dir: -1 | 1) => {
-                    const next = [...form.positionIds];
-                    const j = i + dir;
-                    if (j < 0 || j >= next.length) return;
-                    [next[i], next[j]] = [next[j], next[i]];
-                    set('positionIds', next);
-                  };
-                  return (
-                    <li key={id} className="role-item">
-                      <span className="role-prio">{i + 1}</span>
-                      <span className="role-name">
-                        <strong>{pos?.name ?? id}</strong>
-                        <small>{dept?.name}</small>
-                      </span>
-                      <span className="role-move">
-                        <button type="button" className="icon-btn" aria-label="Subir prioridade" disabled={i === 0} onClick={() => move(-1)}>
-                          <Icon name="chevronUp" size={15} />
-                        </button>
-                        <button type="button" className="icon-btn" aria-label="Descer prioridade" disabled={i === form.positionIds.length - 1} onClick={() => move(1)}>
-                          <Icon name="chevronDown" size={15} />
-                        </button>
-                      </span>
-                      <button
-                        type="button"
-                        className={cx('role-status', status === 'validado' ? 'is-ok' : 'is-wait')}
-                        onClick={() => set('roleStatus', { ...form.roleStatus, [id]: status === 'validado' ? 'em_triagem' : 'validado' })}
-                      >
-                        {status === 'validado' ? <><Icon name="check" size={14} /> Validado</> : 'Em triagem'}
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn role-remove"
-                        aria-label={`Remover ${pos?.name ?? 'função'}`}
-                        onClick={() => set('positionIds', form.positionIds.filter((x) => x !== id))}
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {pickerOpen && (
-                <div className="position-picker">
-                  {state.departments.map((department) => (
-                    <div key={department.id} className="position-group">
-                      <span className="position-group-label">
-                        <span style={{ background: department.color }} />
-                        {department.name}
-                      </span>
-                      <div className="check-chips">
-                        {state.positions
-                          .filter((position) => position.departmentId === department.id)
-                          .map((position) => {
-                            const selected = form.positionIds.includes(position.id);
-                            return (
-                              <button
-                                key={position.id}
-                                type="button"
-                                className={cx('check-chip', selected && 'is-active')}
-                                style={selected ? { borderColor: department.color, color: department.color, background: `${department.color}12` } : undefined}
-                                onClick={() =>
-                                  set(
-                                    'positionIds',
-                                    selected ? form.positionIds.filter((id) => id !== position.id) : [...form.positionIds, position.id],
-                                  )
-                                }
-                              >
-                                {position.name}
-                                {selected && <b className="prio-badge">P{form.positionIds.indexOf(position.id) + 1}</b>}
-                              </button>
-                            );
-                          })}
-                      </div>
+              <div className="position-picker">
+                {state.departments.map((department) => (
+                  <div key={department.id} className="position-group">
+                    <span className="position-group-label">
+                      <span style={{ background: department.color }} />
+                      {department.name}
+                    </span>
+                    <div className="check-chips">
+                      {state.positions
+                        .filter((position) => position.departmentId === department.id)
+                        .map((position) => {
+                          const selected = form.positionIds.includes(position.id);
+                          return (
+                            <button
+                              key={position.id}
+                              type="button"
+                              className={cx('check-chip', selected && 'is-active')}
+                              style={selected ? { borderColor: department.color, color: department.color, background: `${department.color}12` } : undefined}
+                              onClick={() =>
+                                set(
+                                  'positionIds',
+                                  selected ? form.positionIds.filter((id) => id !== position.id) : [...form.positionIds, position.id],
+                                )
+                              }
+                            >
+                              {position.name}
+                              {selected && <b className="prio-badge">P{form.positionIds.indexOf(position.id) + 1}</b>}
+                            </button>
+                          );
+                        })}
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="span-2">
-              <span className="field-label">Grupos do voluntário</span>
-              {(() => {
-                const mine = volunteer ? state.teams.filter((t) => t.volunteerIds.includes(volunteer.id)) : [];
-                return mine.length ? (
-                  <div className="tag-row">{mine.map((t) => <Badge key={t.id} tone="purple">{t.name}</Badge>)}</div>
-                ) : (
-                  <p className="muted-text small">Nenhum grupo. Monte times em Organização → Times.</p>
-                );
-              })()}
+                  </div>
+                ))}
+              </div>
             </div>
             <div className="span-2">
               <span className="field-label">Tags</span>
@@ -1313,8 +1109,6 @@ export function VolunteerModal({
             )}
           </div>
         </Section>
-        </>
-        )}
       </div>
     </Modal>
   );
@@ -1329,11 +1123,14 @@ function AvailabilityModal({
   onClose: () => void;
   volunteer: Volunteer | null;
 }) {
-  const { state, setVolunteerBlockedDates, toast } = useApp();
-  const [date, setDate] = useState(todayISO());
-  const [reason, setReason] = useState('');
+  const { state, setVolunteerBlockedDates, updateVolunteer, toast } = useApp();
+  const [blockDate, setBlockDate] = useState(todayISO());
+  const [blockFrom, setBlockFrom] = useState(todayISO());
+  const [blockTo, setBlockTo] = useState(todayISO());
+  const [blockReason, setBlockReason] = useState('');
 
   const blocked = volunteer?.blockedDates ?? [];
+
   const scheduled = state.events
     .filter(
       (event) =>
@@ -1343,89 +1140,256 @@ function AvailabilityModal({
     )
     .map((event) => event.date);
 
+  const toggleDay = (dayKey: string) => {
+    const next = { ...weekly };
+    const isActive = next[dayKey] && next[dayKey]!.length > 0;
+    if (isActive) {
+      delete next[dayKey];
+    } else {
+      next[dayKey] = ['dia'];
+    }
+    setWeekly(next);
+  };
+
+  const toggleShift = (dayKey: string, shiftKey: string) => {
+    const next = { ...weekly };
+    const current = next[dayKey] ?? [];
+    if (current.includes(shiftKey)) {
+      next[dayKey] = current.filter((s) => s !== shiftKey);
+      if (next[dayKey]!.length === 0) {
+        delete next[dayKey];
+      }
+    } else {
+      if (shiftKey === 'dia') {
+        next[dayKey] = ['dia'];
+      } else {
+        next[dayKey] = current.filter((s) => s !== 'dia');
+        next[dayKey] = [...next[dayKey]!, shiftKey];
+      }
+    }
+    setWeekly(next);
+  };
+
+  const [weekly, setWeekly] = useState<Record<string, string[]>>(() => ({
+    ...(volunteer?.weeklyAvailability ?? {}),
+  }));
+
+  const hasWeeklyAvailability = Object.values(weekly).some((s) => s.length > 0);
+
+  const isDayActive = (dayKey: string) => weekly[dayKey] && weekly[dayKey]!.length > 0;
+  const isShiftActive = (dayKey: string, shiftKey: string) =>
+    weekly[dayKey]?.includes(shiftKey) ?? false;
+
+  const WEEKDAYS: Array<{ key: string; label: string }> = [
+    { key: 'segunda', label: 'Segunda-feira' },
+    { key: 'terca', label: 'Terça-feira' },
+    { key: 'quarta', label: 'Quarta-feira' },
+    { key: 'quinta', label: 'Quinta-feira' },
+    { key: 'sexta', label: 'Sexta-feira' },
+    { key: 'sabado', label: 'Sábado' },
+    { key: 'domingo', label: 'Domingo' },
+  ];
+
+  const SHIFTS: Array<{ key: string; label: string }> = [
+    { key: 'dia', label: 'Dia inteiro' },
+    { key: 'manha', label: 'Manhã' },
+    { key: 'tarde', label: 'Tarde' },
+    { key: 'noite', label: 'Noite' },
+  ];
+
+  const handleSave = () => {
+    if (volunteer) {
+      updateVolunteer(volunteer.id, { weeklyAvailability: weekly });
+      toast('Disponibilidade semanal salva.');
+    }
+    onClose();
+  };
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={`Disponibilidade · ${volunteer?.name.split(' ')[0] ?? ''}`}
-      subtitle="Bloqueios pontuais têm prioridade sobre a disponibilidade recorrente."
+      subtitle="Aqui você atualizará os dias de disponibilidade da semana e também períodos de ausência programada."
       footer={
-        <button type="button" className="btn btn-ghost" onClick={onClose}>
-          Fechar
-        </button>
+        <>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Fechar
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleSave}>
+            <Icon name="check" size={16} /> Salvar
+          </button>
+        </>
       }
     >
       {volunteer && (
         <>
-          <div className="blocked-list">
-            {blocked.length === 0 && (
-              <p className="muted-text small">Nenhuma data bloqueada. A pessoa está disponível.</p>
-            )}
-            {blocked
-              .slice()
-              .sort((a, b) => a.date.localeCompare(b.date))
-              .map((entry) => (
-                <div key={entry.date} className="blocked-row">
-                  <span className="blocked-date">
-                    <Icon name="calendar" size={15} />
-                    {fmtDateShort(entry.date)}
-                  </span>
-                  <span className="blocked-reason">
-                    {entry.reason || 'Sem justificativa'}
-                    {scheduled.includes(entry.date) && <Badge tone="warning" dot>escalado neste dia</Badge>}
-                  </span>
-                  <button
-                    type="button"
-                    className="icon-btn danger"
-                    onClick={() =>
-                      setVolunteerBlockedDates(
-                        volunteer.id,
-                        blocked.filter((item) => item.date !== entry.date),
-                      )
-                    }
-                  >
-                    <Icon name="x" size={15} />
-                  </button>
+          {/* ======== BLOQUEIO DE DATA ======== */}
+          <div className="availability-section">
+            <div className="section-head">
+              <Icon name="calendar" size={18} />
+              <span className="section-title">Bloqueio de data</span>
+            </div>
+
+            <div className="block-period">
+              <div className="period-field">
+                <span className="field-label">Período de ausência</span>
+                <div className="period-row">
+                  <input
+                    className="input input-sm"
+                    type="date"
+                    value={blockFrom}
+                    onChange={(e) => setBlockFrom(e.target.value)}
+                  />
+                  <span className="period-separator">–</span>
+                  <input
+                    className="input input-sm"
+                    type="date"
+                    value={blockTo}
+                    onChange={(e) => setBlockTo(e.target.value)}
+                  />
                 </div>
-              ))}
+              </div>
+
+              <div className="period-times">
+                <div className="time-field">
+                  <span className="field-label">Início</span>
+                  <input
+                    className="input input-sm time-input"
+                    type="time"
+                    value="00:00"
+                    readOnly
+                  />
+                </div>
+                <div className="time-field">
+                  <span className="field-label">Fim</span>
+                  <input
+                    className="input input-sm time-input"
+                    type="time"
+                    value="23:59"
+                    readOnly
+                  />
+                </div>
+              </div>
+
+              <Field label="Justificativa (opcional)">
+                <textarea
+                  className="input textarea"
+                  value={blockReason}
+                  onChange={(e) => setBlockReason(e.target.value)}
+                  placeholder="Ex.: viagem, trabalho, saúde..."
+                  rows={2}
+                />
+              </Field>
+
+              <button
+                type="button"
+                className="btn btn-primary btn-block btn-sm"
+                onClick={() => {
+                  if (!blockFrom || !blockTo) {
+                    toast('Informe o período de ausência.', 'info');
+                    return;
+                  }
+                  setVolunteerBlockedDates(volunteer.id, [
+                    ...blocked,
+                    { date: blockFrom, reason: blockReason.trim() || undefined },
+                  ]);
+                  setBlockReason('');
+                  toast('Indisponibilidade registrada.');
+                }}
+              >
+                <Icon name="plus" size={16} /> Adicionar bloqueio de data
+              </button>
+            </div>
+
+            {blocked.length > 0 && (
+              <div className="blocked-list">
+                <span className="muted-text small">Datas bloqueadas</span>
+                {blocked
+                  .slice()
+                  .sort((a, b) => a.date.localeCompare(b.date))
+                  .map((entry) => (
+                    <div key={entry.date} className="blocked-row">
+                      <span className="blocked-date">
+                        <Icon name="calendar" size={15} />
+                        {fmtDateShort(entry.date)}
+                      </span>
+                      <span className="blocked-reason">
+                        {entry.reason || 'Sem justificativa'}
+                        {scheduled.includes(entry.date) && (
+                          <Badge tone="warning" dot>escalado neste dia</Badge>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        className="icon-btn danger"
+                        onClick={() =>
+                          setVolunteerBlockedDates(
+                            volunteer.id,
+                            blocked.filter((item) => item.date !== entry.date),
+                          )
+                        }
+                      >
+                        <Icon name="x" size={15} />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
 
-          <div className="form-grid">
-            <Field label="Bloquear data">
-              <input className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-            </Field>
-            <Field label="Motivo (opcional)">
-              <input
-                className="input"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder="Ex.: viagem, trabalho, saúde..."
-              />
-            </Field>
-          </div>
+          {/* ======== DIAS DISPONÍVEIS ======== */}
+          <div className="availability-section">
+            <div className="section-head">
+              <Icon name="clock" size={18} />
+              <span className="section-title">Dias disponíveis</span>
+            </div>
 
-          <button
-            type="button"
-            className="btn btn-primary btn-block btn-sm"
-            onClick={() => {
-              if (blocked.some((entry) => entry.date === date)) {
-                toast('Essa data já está bloqueada.', 'info');
-                return;
-              }
-              setVolunteerBlockedDates(volunteer.id, [...blocked, { date, reason: reason.trim() || undefined }]);
-              setReason('');
-              toast('Indisponibilidade registrada.');
-            }}
-          >
-            <Icon name="plus" size={16} /> Adicionar bloqueio
-          </button>
+            <div className="weekday-list">
+              {WEEKDAYS.map(({ key, label }) => {
+                const active = isDayActive(key);
+                const shifts = weekly[key] ?? [];
+                return (
+                  <div key={key} className="weekday-row">
+                    <label className="weekday-toggle">
+                      <input
+                        type="radio"
+                        name="weekday"
+                        checked={active}
+                        onChange={() => toggleDay(key)}
+                        aria-label={label}
+                      />
+                      <span className="weekday-label">{label}</span>
+                    </label>
 
-          <div className="inline-info">
-            <Icon name="smartphone" size={16} />
-            <span>
-              O voluntário também pode responder “não posso neste dia” pelo WhatsApp e a liderança
-              registra aqui.
-            </span>
+                    {active && (
+                      <div className="shift-chips">
+                        {SHIFTS.map(({ key: shiftKey, label: shiftLabel }) => {
+                          const activeShift = isShiftActive(key, shiftKey);
+                          return (
+                            <button
+                              key={shiftKey}
+                              type="button"
+                              className={cx('shift-chip', activeShift && 'is-active')}
+                              onClick={() => toggleShift(key, shiftKey)}
+                              aria-pressed={activeShift}
+                            >
+                              {shiftLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {!hasWeeklyAvailability && (
+              <p className="muted-text small">
+                Nenhum dia selecionado. O voluntário não tem disponibilidade semanal definida.
+              </p>
+            )}
           </div>
         </>
       )}
@@ -1483,7 +1447,7 @@ function MoodModal({
         <div className="inline-alert info">
           <Icon name="info" size={16} />
           <span>
-            Este formulário é preenchido pelo próprio voluntário. Entre como perfil “Voluntário” para
+            Este formulário é preenchido pelo próprio voluntário. Entre como perfil “Voluntária” para
             testar o registro.
           </span>
         </div>
@@ -1526,32 +1490,5 @@ function MoodModal({
         </span>
       </label>
     </Modal>
-  );
-}
-
-/** Página do voluntário para editar apenas o próprio cadastro. */
-export function MeuCadastroPage() {
-  const { state } = useApp();
-  const mine = state.volunteers.find((v) => v.id === state.user?.volunteerId) ?? null;
-  const [open, setOpen] = useState(true);
-  return (
-    <div>
-      <PageHead eyebrow="Meu perfil" title="Meu cadastro" subtitle="Atualize seus dados, disponibilidade e datas de bloqueio." />
-      {mine ? (
-        <section className="panel my-profile">
-          <Avatar name={mine.name} size={64} />
-          <div>
-            <strong>{mine.name}</strong>
-            <p className="muted-text small">{mine.email}</p>
-          </div>
-          <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
-            <Icon name="edit" size={16} /> Editar meu cadastro
-          </button>
-        </section>
-      ) : (
-        <p className="muted-text">Seu usuário não está ligado a um cadastro de voluntário.</p>
-      )}
-      <VolunteerModal open={open && !!mine} onClose={() => setOpen(false)} volunteer={mine} selfEdit />
-    </div>
   );
 }

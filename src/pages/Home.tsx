@@ -19,7 +19,6 @@ import {
 } from '../lib/utils';
 import { Avatar, AvatarStack, Badge, EmptyState, PageHead, Progress, StatCard } from '../components/ui';
 import { Icon } from '../components/Icons';
-import { whatsappLink } from './Pessoas';
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -125,9 +124,9 @@ export function HomePage() {
     () =>
       volunteers
         .map((volunteer) => ({ volunteer, days: daysUntilBirthday(volunteer.birthday) }))
-        .filter((item) => item.days <= 60)
+        .filter((item) => item.days <= 30)
         .sort((a, b) => a.days - b.days)
-        .slice(0, 12),
+        .slice(0, 3),
     [volunteers],
   );
 
@@ -187,13 +186,6 @@ export function HomePage() {
       onClick: () => navigate('/pessoas?tab=aniversariantes'),
     },
     {
-      icon: 'whatsapp',
-      title: 'Lembretes',
-      hint: 'Avisos 32h e 10h antes',
-      tone: 'success',
-      onClick: () => navigate('/lembretes'),
-    },
-    {
       icon: 'music',
       title: 'Repertório',
       hint: `${state.songs.length} músicas · ${state.events.reduce((total, event) => total + event.setlist.length, 0)} no setlist`,
@@ -201,14 +193,6 @@ export function HomePage() {
       onClick: () => navigate('/musica'),
     },
   ];
-
-  const circles = isVolunteer
-    ? [
-        quickActions[0],
-        { icon: 'users', title: 'Meu cadastro', hint: '', tone: 'info', onClick: () => navigate('/meu-cadastro') },
-        { icon: 'heart', title: 'Meu cuidado', hint: '', tone: 'success', onClick: () => navigate('/pessoas?tab=cuidado') },
-      ]
-    : quickActions.filter((a) => a.title !== 'Repertório');
 
   const myScaleRows = isVolunteer
     ? myAssignments.slice(0, 4).map(({ event, assignment }) => ({ event, assignment }))
@@ -223,65 +207,84 @@ export function HomePage() {
             {greeting()}, {user.name.split(' ')[0]} <span className="wave">👋</span>
           </>
         }
+        subtitle={
+          isVolunteer
+            ? 'Sua agenda de serviço, disponibilidade e cuidado em um só lugar.'
+            : 'Uma visão rápida do que precisa da sua atenção hoje.'
+        }
+        actions={
+          isVolunteer ? (
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => navigate('/pessoas?tab=cuidado')}>
+                <Icon name="heart" size={17} />
+                Meu cuidado
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => navigate('/escalas')}>
+                <Icon name="calendar" size={17} />
+                Minhas escalas
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => navigate('/pessoas')}>
+                <Icon name="users" size={17} />
+                Ver equipe
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => navigate('/escalas')}>
+                <Icon name="plus" size={17} />
+                Nova escala
+              </button>
+            </>
+          )
+        }
       />
 
-      <div className="quick-circles">
-        {circles.map((action) => (
-          <button key={action.title} type="button" className="quick-circle" onClick={action.onClick}>
+      <div className="quick-actions">
+        {quickActions.map((action) => (
+          <button key={action.title} type="button" className="quick-action" onClick={action.onClick}>
             <span className={`quick-icon tone-${action.tone}`}>
-              <Icon name={action.icon} size={22} />
+              <Icon name={action.icon} size={20} />
             </span>
-            <span>{action.title === 'Montar escala' || action.title === 'Minhas escalas' ? 'Escalas' : action.title === 'Repertório' ? 'Música' : action.title}</span>
+            <span className="quick-copy">
+              <strong>{action.title}</strong>
+              <small>{action.hint}</small>
+            </span>
+            <Icon name="chevronRight" size={16} />
           </button>
         ))}
       </div>
 
-      <div className="stat-strip">
-        <span><strong>{volunteers.length}</strong> ativos</span>
-        <span><strong>{upcoming.length}</strong> escalas</span>
-        <span className={pendingAssignments ? 'is-alert' : ''}><strong>{pendingAssignments}</strong> a confirmar</span>
-        <span className={pendingSwaps ? 'is-alert' : ''}><strong>{pendingSwaps}</strong> trocas</span>
-      </div>
-
-      <section className="birthday-carousel">
-        <div className="birthday-carousel-head">
-          <h2>Próximos aniversariantes</h2>
-          {!isVolunteer && (
-            <button type="button" className="link-btn" onClick={() => navigate('/pessoas?tab=aniversariantes')}>
-              Ver todos
-            </button>
-          )}
-        </div>
-        {birthdays.length === 0 ? (
-          <p className="muted-text small">Nenhum aniversário nos próximos 60 dias.</p>
-        ) : (
-          <div className="birthday-scroll">
-            {birthdays.map(({ volunteer, days }) => {
-              const [m, d] = volunteer.birthday.split('-').map(Number);
-              const wa = whatsappLink(volunteer.ddi, volunteer.phone);
-              const month = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][m - 1];
-              return (
-                <article key={volunteer.id} className="birthday-card">
-                  <span className="birthday-date">
-                    <b>{d}</b>
-                    <small>{month}</small>
-                  </span>
-                  <div className="birthday-photo">
-                    <Avatar name={volunteer.name} size={96} />
-                    {wa && (
-                      <a className="birthday-wa" href={wa} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${volunteer.name}`}>
-                        <Icon name="whatsapp" size={22} />
-                      </a>
-                    )}
-                  </div>
-                  <strong className="birthday-card-name">{volunteer.nickname || volunteer.name}</strong>
-                  <small>{days === 0 ? 'hoje 🎉' : days === 1 ? 'amanhã' : `em ${days} dias`}</small>
-                </article>
-              );
-            })}
-          </div>
+      <div className="stat-grid">
+        {!isVolunteer && (
+          <StatCard
+            icon="users"
+            label="Voluntários ativos"
+            value={volunteers.length}
+            hint={`${volunteers.filter((v) => v.stage === 'validado').length} validados`}
+          />
         )}
-      </section>
+        <StatCard
+          icon="calendar"
+          label="Próximas escalas"
+          value={upcoming.length}
+          hint={nextEvent ? `Próxima ${relativeDay(nextEvent.date) || fmtDateShort(nextEvent.date)}` : 'Nenhuma agendada'}
+          tone="info"
+        />
+        <StatCard
+          icon="clock"
+          label="Confirmações pendentes"
+          value={pendingAssignments}
+          hint="Voluntários a confirmar"
+          tone="warning"
+        />
+        <StatCard
+          icon="refresh"
+          label="Trocas aguardando"
+          value={pendingSwaps}
+          hint={pendingSwaps ? 'Resolva em Escalas' : 'Tudo resolvido'}
+          tone="success"
+        />
+      </div>
 
       <div className="home-grid">
         <div className="home-main">
@@ -413,7 +416,7 @@ export function HomePage() {
                 <button
                   type="button"
                   className="btn btn-light-outline"
-                  onClick={() => navigate(isVolunteer ? `/escalas/${nextEvent.id}` : '/musica')}
+                  onClick={() => navigate('/musica')}
                 >
                   <Icon name="music" size={16} /> Setlist
                 </button>
@@ -509,48 +512,102 @@ export function HomePage() {
         </div>
 
         <aside className="home-side">
-          <section className="panel care-panel">
-            <header className="panel-head">
-              <div>
-                <h2>Termômetro da equipe</h2>
-                <p>Como as pessoas estão chegando para servir.</p>
+          {!isVolunteer && (
+            <section className="panel care-panel">
+              <header className="panel-head">
+                <div>
+                  <h2>Termômetro da equipe</h2>
+                  <p>Como as pessoas estão chegando para servir.</p>
+                </div>
+                <span className="panel-icon tone-danger"><Icon name="heart" size={18} /></span>
+              </header>
+              <div className="mood-grid">
+                {(['otimo', 'bem', 'neutro', 'cansado', 'preocupado'] as const).map((mood) => (
+                  <div key={mood} className={`mood-stat mood-${mood}`}>
+                    <span>{MOOD_META[mood].emoji}</span>
+                    <strong>{moodCounts[mood]}</strong>
+                    <small>{MOOD_META[mood].label}</small>
+                  </div>
+                ))}
               </div>
-              <span className="panel-icon tone-danger"><Icon name="heart" size={18} /></span>
+              {talkRequests.length > 0 ? (
+                <div className="talk-alert">
+                  <span className="talk-alert-icon"><Icon name="message" size={16} /></span>
+                  <div>
+                    <strong>{talkRequests.length} pessoa(s) querem conversar</strong>
+                    <small>
+                      {talkRequests
+                        .slice(0, 3)
+                        .map((entry) => state.volunteers.find((v) => v.id === entry.volunteerId)?.name.split(' ')[0])
+                        .filter(Boolean)
+                        .join(', ')}
+                      {talkRequests.length > 3 ? ' e outros' : ''}
+                    </small>
+                  </div>
+                </div>
+              ) : (
+                <p className="muted-text small">Nenhum pedido de conversa no momento.</p>
+              )}
+              <button type="button" className="btn btn-soft btn-block btn-sm" onClick={() => navigate('/pessoas?tab=cuidado')}>
+                Abrir cuidado pastoral
+                <Icon name="chevronRight" size={15} />
+              </button>
+            </section>
+          )}
+
+          <section className="panel">
+            <header className="panel-head compact">
+              <div>
+                <h2>Aniversariantes</h2>
+                <p>Próximos 30 dias</p>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => navigate('/pessoas?tab=aniversariantes')}>
+                <Icon name="chevronRight" size={17} />
+              </button>
             </header>
-            <div className="mood-grid">
-              {(['otimo', 'bem', 'neutro', 'cansado', 'preocupado'] as const).map((mood) => (
-                <div key={mood} className={`mood-stat mood-${mood}`}>
-                  <span>{MOOD_META[mood].emoji}</span>
-                  <strong>{moodCounts[mood]}</strong>
-                  <small>{MOOD_META[mood].label}</small>
+            {birthdays.length === 0 ? (
+              <p className="muted-text small">Nenhum aniversário próximo.</p>
+            ) : (
+              <div className="birthday-list">
+                {birthdays.map(({ volunteer, days }) => (
+                  <div key={volunteer.id} className="birthday-row">
+                    <Avatar name={volunteer.name} size={34} />
+                    <div>
+                      <strong>{volunteer.name}</strong>
+                      <small>{birthdayLabel(volunteer.birthday)} · {days === 0 ? 'hoje 🎉' : `em ${days} dias`}</small>
+                    </div>
+                    <Icon name="heart" size={15} className="birthday-heart" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="panel">
+            <header className="panel-head compact">
+              <div>
+                <h2>Ranking de engajamento</h2>
+                <p>Distribuição equilibrada de pontos</p>
+              </div>
+              <span className="panel-icon tone-warning"><Icon name="star" size={18} /></span>
+            </header>
+            <div className="ranking-mini">
+              {ranking.map((volunteer, index) => (
+                <div key={volunteer.id} className="ranking-row">
+                  <span className={`rank-number rank-${index + 1}`}>{index + 1}</span>
+                  <Avatar name={volunteer.name} size={32} />
+                  <div>
+                    <strong>{volunteer.name}</strong>
+                    <small>Nível {Math.floor(volunteer.points / 100) + 1}</small>
+                  </div>
+                  <span className="rank-points">{volunteer.points} pts</span>
                 </div>
               ))}
             </div>
-            {talkRequests.length > 0 ? (
-              <div className="talk-alert">
-                <span className="talk-alert-icon"><Icon name="message" size={16} /></span>
-                <div>
-                  <strong>{talkRequests.length} pessoa(s) querem conversar</strong>
-                  <small>
-                    {talkRequests
-                      .slice(0, 3)
-                      .map((entry) => state.volunteers.find((v) => v.id === entry.volunteerId)?.name.split(' ')[0])
-                      .filter(Boolean)
-                      .join(', ')}
-                    {talkRequests.length > 3 ? ' e outros' : ''}
-                  </small>
-                </div>
-              </div>
-            ) : (
-              <p className="muted-text small">Nenhum pedido de conversa no momento.</p>
-            )}
-            <button type="button" className="btn btn-soft btn-block btn-sm" onClick={() => navigate('/pessoas?tab=cuidado')}>
-              Abrir cuidado pastoral
-              <Icon name="chevronRight" size={15} />
+            <button type="button" className="btn btn-ghost btn-block btn-sm" onClick={() => navigate('/pessoas?tab=ranking')}>
+              Ver ranking completo
             </button>
           </section>
-
-
         </aside>
       </div>
     </div>
