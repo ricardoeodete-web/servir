@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ChurchSong, SongLinks } from '../types';
 import { convertPlainTextToChordPro, extractLyrics } from '../lib/chordproParser';
+import { fetchYouTubeLink, resolveSongLinks } from '../lib/musicSearchService';
 import { KEY_OPTIONS } from '../lib/transposer';
 import { cx } from '../lib/utils';
 import { useApp } from '../store/AppStore';
@@ -31,6 +32,7 @@ export function SongEditor({ open, onClose, song, onSaved }: SongEditorProps) {
   const [pane, setPane] = useState<'edit' | 'preview'>('edit');
   const [source, setSource] = useState<'chordpro' | 'plain'>('chordpro');
   const [saveGlobal, setSaveGlobal] = useState(false);
+  const [autoLoading, setAutoLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +48,7 @@ export function SongEditor({ open, onClose, song, onSaved }: SongEditorProps) {
     setPane('edit');
     setSource('chordpro');
     setSaveGlobal(false);
+    setAutoLoading(false);
   }, [open, song]);
 
   const allTags = useMemo(
@@ -72,6 +75,43 @@ export function SongEditor({ open, onClose, song, onSaved }: SongEditorProps) {
     toast('Cifra convertida para ChordPro. Revise os acordes.');
   };
 
+  const handleAutoLinks = async () => {
+    if (!title.trim()) {
+      toast('Digite o título da música para buscar os links.', 'error');
+      return;
+    }
+    setAutoLoading(true);
+    try {
+      const [resolved, youtubeUrl] = await Promise.all([
+        resolveSongLinks(title.trim(), artist.trim()),
+        fetchYouTubeLink(`${title.trim()} ${artist.trim()}`.trim()),
+      ]);
+      const r = resolved.links;
+      setLinks((prev) => ({
+        ...prev,
+        // Endereço exato (Cifra Club, Deezer, Apple) tem prioridade.
+        cifra: r.cifra || prev.cifra,
+        deezer: r.deezer || prev.deezer,
+        appleMusic: r.appleMusic || prev.appleMusic,
+        // Os demais só preenchem o que estiver vazio.
+        youtube: prev.youtube?.trim() ? prev.youtube : youtubeUrl || r.youtube,
+        spotify: prev.spotify?.trim() ? prev.spotify : r.spotify,
+        youtubeMusic: prev.youtubeMusic?.trim() ? prev.youtubeMusic : r.youtubeMusic,
+        amazonMusic: prev.amazonMusic?.trim() ? prev.amazonMusic : r.amazonMusic,
+        lyrics: prev.lyrics?.trim() ? prev.lyrics : r.lyrics,
+      }));
+      if (resolved.lyrics && !content.trim() && !plainText.trim()) {
+        setContent(resolved.lyrics);
+        setSource('chordpro');
+      }
+      toast('Links encontrados nas plataformas. Confira e ajuste se precisar.');
+    } catch {
+      toast('Não foi possível buscar os links agora. Verifique a internet e tente de novo.', 'error');
+    } finally {
+      setAutoLoading(false);
+    }
+  };
+
   const handleSave = () => {
     if (!title.trim()) {
       toast('Dê um nome à música.', 'error');
@@ -85,8 +125,11 @@ export function SongEditor({ open, onClose, song, onSaved }: SongEditorProps) {
 
     const cleanedLinks: SongLinks = {};
     if (links.youtube?.trim()) cleanedLinks.youtube = links.youtube.trim();
+    if (links.youtubeMusic?.trim()) cleanedLinks.youtubeMusic = links.youtubeMusic.trim();
     if (links.spotify?.trim()) cleanedLinks.spotify = links.spotify.trim();
     if (links.deezer?.trim()) cleanedLinks.deezer = links.deezer.trim();
+    if (links.appleMusic?.trim()) cleanedLinks.appleMusic = links.appleMusic.trim();
+    if (links.amazonMusic?.trim()) cleanedLinks.amazonMusic = links.amazonMusic.trim();
     if (links.cifra?.trim()) cleanedLinks.cifra = links.cifra.trim();
     if (links.lyrics?.trim()) cleanedLinks.lyrics = links.lyrics.trim();
 
@@ -223,6 +266,17 @@ export function SongEditor({ open, onClose, song, onSaved }: SongEditorProps) {
               ))}
           </div>
 
+          <div className="editor-auto-links">
+            <button type="button" className="btn btn-soft btn-sm" onClick={handleAutoLinks} disabled={autoLoading}>
+              {autoLoading ? <span className="spinner spinner-dark" /> : <Icon name="search" size={15} />}
+              Buscar links automaticamente
+            </button>
+            <p className="muted-text small">
+              Com o título e o artista preenchidos, o app procura a música no Cifra Club, Deezer,
+              iTunes e YouTube e preenche os campos sozinho.
+            </p>
+          </div>
+
           <div className="editor-links">
             <Field label="YouTube">
               <input
@@ -230,6 +284,14 @@ export function SongEditor({ open, onClose, song, onSaved }: SongEditorProps) {
                 value={links.youtube ?? ''}
                 onChange={(event) => setLinks((prev) => ({ ...prev, youtube: event.target.value }))}
                 placeholder="https://youtube.com/..."
+              />
+            </Field>
+            <Field label="YouTube Music">
+              <input
+                className="input input-sm"
+                value={links.youtubeMusic ?? ''}
+                onChange={(event) => setLinks((prev) => ({ ...prev, youtubeMusic: event.target.value }))}
+                placeholder="https://music.youtube.com/..."
               />
             </Field>
             <Field label="Spotify">
@@ -246,6 +308,22 @@ export function SongEditor({ open, onClose, song, onSaved }: SongEditorProps) {
                 value={links.deezer ?? ''}
                 onChange={(event) => setLinks((prev) => ({ ...prev, deezer: event.target.value }))}
                 placeholder="https://deezer.com/..."
+              />
+            </Field>
+            <Field label="Apple Music">
+              <input
+                className="input input-sm"
+                value={links.appleMusic ?? ''}
+                onChange={(event) => setLinks((prev) => ({ ...prev, appleMusic: event.target.value }))}
+                placeholder="https://music.apple.com/..."
+              />
+            </Field>
+            <Field label="Amazon Music">
+              <input
+                className="input input-sm"
+                value={links.amazonMusic ?? ''}
+                onChange={(event) => setLinks((prev) => ({ ...prev, amazonMusic: event.target.value }))}
+                placeholder="https://music.amazon.com.br/..."
               />
             </Field>
             <Field label="Cifra Club">

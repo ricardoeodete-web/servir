@@ -143,6 +143,27 @@ export function SongDetailPage({ songId }: { songId: string }) {
                   <Icon name="external" size={14} />
                 </a>
               )}
+              {song.links.youtubeMusic && (
+                <a href={song.links.youtubeMusic} target="_blank" rel="noreferrer" className="side-link">
+                  <span className="side-link-icon tone-danger"><Icon name="play" size={17} /></span>
+                  <span><strong>YouTube Music</strong><small>Ouvir a música</small></span>
+                  <Icon name="external" size={14} />
+                </a>
+              )}
+              {song.links.appleMusic && (
+                <a href={song.links.appleMusic} target="_blank" rel="noreferrer" className="side-link">
+                  <span className="side-link-icon tone-info"><Icon name="music" size={17} /></span>
+                  <span><strong>Apple Music</strong><small>Ouvir a música</small></span>
+                  <Icon name="external" size={14} />
+                </a>
+              )}
+              {song.links.amazonMusic && (
+                <a href={song.links.amazonMusic} target="_blank" rel="noreferrer" className="side-link">
+                  <span className="side-link-icon tone-warning"><Icon name="music" size={17} /></span>
+                  <span><strong>Amazon Music</strong><small>Ouvir a música</small></span>
+                  <Icon name="external" size={14} />
+                </a>
+              )}
               {song.links.lyrics && (
                 <a href={song.links.lyrics} target="_blank" rel="noreferrer" className="side-link">
                   <span className="side-link-icon tone-info"><Icon name="book" size={17} /></span>
@@ -157,7 +178,7 @@ export function SongDetailPage({ songId }: { songId: string }) {
                   <Icon name="external" size={14} />
                 </a>
               )}
-              {!song.links.cifra && !song.links.youtube && !song.links.spotify && !song.links.deezer && !song.links.lyrics && (
+              {!song.links.cifra && !song.links.youtube && !song.links.spotify && !song.links.deezer && !song.links.lyrics && !song.links.youtubeMusic && !song.links.appleMusic && !song.links.amazonMusic && (
                 <p className="muted-text small">Nenhum link cadastrado. Edite a música para adicionar.</p>
               )}
             </div>

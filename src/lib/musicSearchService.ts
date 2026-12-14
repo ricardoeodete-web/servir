@@ -3,8 +3,11 @@
  *
  * 1. O chamador busca primeiro no catálogo local/global (feito no store/UI).
  * 2. "Buscar na web" consulta o Deezer (via proxy do Vite) e o LRCLIB.
- * 3. O YouTube é opcional e depende de VITE_YOUTUBE_API_KEY.
+ * 3. O Cifra Club é consultado pelo autocomplete público (JSONP) e devolve o
+ *    endereço exato da cifra + a letra, para preencher os links automaticamente.
+ * 4. O YouTube é opcional e depende de VITE_YOUTUBE_API_KEY.
  */
+import type { SongLinks } from '../types';
 
 export interface WebSongResult {
   id: string;
@@ -12,8 +15,10 @@ export interface WebSongResult {
   artist: string;
   coverUrl?: string;
   deezerUrl?: string;
+  appleUrl?: string;
+  cifraUrl?: string;
   previewUrl?: string;
-  source: 'deezer' | 'lrclib' | 'itunes' | 'manual';
+  source: 'deezer' | 'lrclib' | 'itunes' | 'cifra' | 'manual';
   plainLyrics?: string;
 }
 
@@ -87,6 +92,7 @@ export async function searchITunes(query: string, signal?: AbortSignal): Promise
     title: String(item.trackName ?? '').trim(),
     artist: String(item.artistName ?? '').trim(),
     coverUrl: item.artworkUrl100 ? String(item.artworkUrl100).replace('100x100bb', '600x600bb') : undefined,
+    appleUrl: item.trackViewUrl ? String(item.trackViewUrl) : undefined,
     previewUrl: item.previewUrl || undefined,
     source: 'itunes' as const,
   }));
@@ -98,10 +104,155 @@ export const serviceSearchUrls = (query: string) => {
     spotify: `https://open.spotify.com/search/${q}`,
     deezer: `https://www.deezer.com/search/${q}`,
     youtube: `https://www.youtube.com/results?search_query=${q}`,
+    youtubeMusic: `https://music.youtube.com/search?q=${q}`,
+    appleMusic: `https://music.apple.com/br/search?term=${q}`,
+    amazonMusic: `https://music.amazon.com.br/search?keywords=${q}`,
     cifra: `https://www.cifraclub.com.br/?q=${q}`,
     lyrics: `https://www.letras.mus.br/?q=${q}`,
   };
 };
+
+/* ------------------------- Cifra Club (autocomplete) ------------------------- */
+
+export interface CifraClubHit {
+  title: string;
+  artist: string;
+  url: string;
+  coverUrl?: string;
+  lyrics?: string;
+}
+
+let cifraQueue: Promise<unknown> = Promise.resolve();
+
+/** O autocomplete do Cifra Club só funciona por JSONP (callback fixo). */
+function cifraJsonp(url: string): Promise<unknown> {
+  const run = () =>
+    new Promise<unknown>((resolve, reject) => {
+      const w = window as unknown as { suggest_callback?: (payload: unknown) => void };
+      const previous = w.suggest_callback;
+      const script = document.createElement('script');
+      let done = false;
+      let timer = 0;
+      const finish = (action: () => void) => {
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        if (previous) w.suggest_callback = previous;
+        else delete w.suggest_callback;
+        script.remove();
+        action();
+      };
+      timer = window.setTimeout(() => finish(() => reject(new Error('Cifra Club não respondeu'))), 8000);
+      w.suggest_callback = (payload: unknown) => finish(() => resolve(payload));
+      script.onerror = () => finish(() => reject(new Error('Cifra Club bloqueado')));
+      script.src = url;
+      document.head.appendChild(script);
+    });
+  const next = cifraQueue.then(run, run);
+  cifraQueue = next.catch(() => undefined);
+  return next;
+}
+
+/** Busca a cifra exata no Cifra Club (endereço da página + letra). */
+export async function searchCifraClub(query: string, limit = 8): Promise<CifraClubHit[]> {
+  const url =
+    'https://solr.sscdn.co/cc/cifraclub/autocomplete?q=' +
+    encodeURIComponent(query.trim()) +
+    `&limit=${limit}`;
+  const payload = (await cifraJsonp(url)) as {
+    response?: { docs?: Array<Record<string, unknown>> };
+  };
+  const docs = payload?.response?.docs ?? [];
+  return docs
+    .filter((doc) => String(doc.t ?? '') === '2' && doc.url && doc.dns)
+    .map((doc) => ({
+      title: String(doc.txt ?? '').trim(),
+      artist: String(doc.art ?? '').trim(),
+      url: `https://www.cifraclub.com.br/${doc.dns}/${doc.url}/`,
+      coverUrl: doc.imgm ? String(doc.imgm) : undefined,
+      lyrics: doc.letra ? String(doc.letra).replace(/\s{2,}/g, '\n').trim() : undefined,
+    }));
+}
+
+/** Monta o pacote de links das plataformas: usa o endereço real quando existe. */
+export function buildPlatformLinks(input: {
+  title: string;
+  artist: string;
+  deezerUrl?: string;
+  appleUrl?: string;
+  cifraUrl?: string;
+  youtubeUrl?: string;
+}): SongLinks {
+  const search = serviceSearchUrls(`${input.title} ${input.artist}`.trim());
+  const links: SongLinks = {
+    spotify: search.spotify,
+    youtubeMusic: search.youtubeMusic,
+    amazonMusic: search.amazonMusic,
+    lyrics: search.lyrics,
+  };
+  if (input.deezerUrl) links.deezer = input.deezerUrl;
+  if (input.appleUrl) links.appleMusic = input.appleUrl;
+  if (input.cifraUrl) links.cifra = input.cifraUrl;
+  if (input.youtubeUrl) links.youtube = input.youtubeUrl;
+  return links;
+}
+
+const scoreMatch = (title: string, artist: string, item: { title: string; artist: string }) => {
+  const t = normalizeForCompare(title);
+  const a = normalizeForCompare(artist);
+  const it = normalizeForCompare(item.title);
+  const ia = normalizeForCompare(item.artist);
+  let score = 0;
+  if (it === t) score += 4;
+  else if (it.includes(t) || t.includes(it)) score += 2;
+  if (a && ia) {
+    if (ia === a) score += 3;
+    else if (ia.includes(a) || a.includes(ia)) score += 1;
+  }
+  return score;
+};
+
+/**
+ * Resolve os links de uma música a partir do título/artista: procura no
+ * Cifra Club, Deezer e iTunes e devolve tudo preenchido.
+ */
+export async function resolveSongLinks(
+  title: string,
+  artist: string,
+  signal?: AbortSignal,
+): Promise<{ links: SongLinks; coverUrl?: string; lyrics?: string }> {
+  const query = `${title} ${artist}`.trim();
+  const [cifra, deezer, itunes] = await Promise.allSettled([
+    searchCifraClub(query),
+    searchDeezer(query, signal),
+    searchITunes(query, signal),
+  ]);
+
+  const cifraHit =
+    cifra.status === 'fulfilled' && cifra.value.length
+      ? [...cifra.value].sort((a, b) => scoreMatch(title, artist, b) - scoreMatch(title, artist, a))[0]
+      : undefined;
+  const deezerHit =
+    deezer.status === 'fulfilled' && deezer.value.length
+      ? [...deezer.value].sort((a, b) => scoreMatch(title, artist, b) - scoreMatch(title, artist, a))[0]
+      : undefined;
+  const itunesHit =
+    itunes.status === 'fulfilled' && itunes.value.length
+      ? [...itunes.value].sort((a, b) => scoreMatch(title, artist, b) - scoreMatch(title, artist, a))[0]
+      : undefined;
+
+  return {
+    links: buildPlatformLinks({
+      title,
+      artist,
+      deezerUrl: deezerHit?.deezerUrl,
+      appleUrl: itunesHit?.appleUrl,
+      cifraUrl: cifraHit?.url,
+    }),
+    coverUrl: deezerHit?.coverUrl || itunesHit?.coverUrl || cifraHit?.coverUrl,
+    lyrics: cifraHit?.lyrics,
+  };
+}
 
 export async function searchDeezer(
   query: string,
@@ -148,16 +299,17 @@ export async function searchLRCLIB(
     }));
 }
 
-/** Busca paralela no Deezer e no LRCLIB, priorizando o Deezer. */
+/** Busca paralela no Deezer, LRCLIB, iTunes e Cifra Club, priorizando o Deezer. */
 export async function searchWebMusic(
   query: string,
   signal?: AbortSignal,
 ): Promise<{ results: WebSongResult[]; errors: string[] }> {
   const errors: string[] = [];
-  const [deezer, lrclib, itunes] = await Promise.allSettled([
+  const [deezer, lrclib, itunes, cifra] = await Promise.allSettled([
     searchDeezer(query, signal),
     searchLRCLIB(query, signal),
     searchITunes(query, signal),
+    searchCifraClub(query),
   ]);
 
   if (deezer.status === 'rejected' && itunes.status === 'rejected')
@@ -200,6 +352,36 @@ export async function searchWebMusic(
       if (match?.plainLyrics) result.plainLyrics = match.plainLyrics;
     }
     lrclibItems.forEach(pushResult);
+  }
+
+  if (cifra.status === 'fulfilled') {
+    const cifraHits = cifra.value;
+    // Liga cada resultado ao endereço exato da cifra (link automático).
+    for (const result of results) {
+      if (result.cifraUrl) continue;
+      const match = [...cifraHits]
+        .filter((hit) => scoreMatch(result.title, result.artist, hit) > 0)
+        .sort((a, b) => scoreMatch(result.title, result.artist, b) - scoreMatch(result.title, result.artist, a))[0];
+      if (match) {
+        result.cifraUrl = match.url;
+        if (!result.plainLyrics && match.lyrics) result.plainLyrics = match.lyrics;
+        if (!result.coverUrl && match.coverUrl) result.coverUrl = match.coverUrl;
+      }
+    }
+    // Músicas que só existem no Cifra Club entram como resultado próprio.
+    for (const hit of cifraHits) {
+      pushResult({
+        id: `cifra_${normalizeForCompare(`${hit.artist} ${hit.title}`).replace(/\s+/g, '-')}`,
+        title: hit.title,
+        artist: hit.artist,
+        coverUrl: hit.coverUrl,
+        cifraUrl: hit.url,
+        source: 'cifra',
+        plainLyrics: hit.lyrics,
+      });
+    }
+  } else {
+    errors.push('Cifra Club não respondeu agora — os links das outras plataformas continuam disponíveis.');
   }
 
   return { results, errors };

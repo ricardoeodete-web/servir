@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ChurchSong, GlobalSong, SetlistItem, SongLinks } from '../types';
 import {
+  buildPlatformLinks,
   fetchLyrics,
   fetchYouTubeLink,
+  resolveSongLinks,
   searchWebMusic,
   serviceSearchUrls,
   type WebSongResult,
@@ -19,9 +21,33 @@ interface WebSearchModalProps {
   onSavedSong?: (id: string) => void;
 }
 
-const SOURCE_LABEL: Record<WebSongResult['source'], string> = { deezer: 'Deezer', lrclib: 'LRCLIB', itunes: 'iTunes', manual: 'Manual' };
+const SOURCE_LABEL: Record<WebSongResult['source'], string> = { deezer: 'Deezer', lrclib: 'LRCLIB', itunes: 'iTunes', cifra: 'Cifra Club', manual: 'Manual' };
 
 const KEY_CHOICES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+type LinkForm = {
+  youtube: string;
+  youtubeMusic: string;
+  spotify: string;
+  deezer: string;
+  appleMusic: string;
+  amazonMusic: string;
+  cifra: string;
+  lyrics: string;
+  cover: string;
+};
+
+const emptyLinkForm = (): LinkForm => ({
+  youtube: '',
+  youtubeMusic: '',
+  spotify: '',
+  deezer: '',
+  appleMusic: '',
+  amazonMusic: '',
+  cifra: '',
+  lyrics: '',
+  cover: '',
+});
 
 export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearchModalProps) {
   const {
@@ -43,8 +69,8 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [youTubeUrl, setYouTubeUrl] = useState<string | null>(null);
-  const [linkForm, setLinkForm] = useState({ spotify: '', deezer: '', youtube: '', cifra: '', lyrics: '', cover: '' });
-  const setLink = (k: keyof typeof linkForm, v: string) => setLinkForm((p) => ({ ...p, [k]: v }));
+  const [linkForm, setLinkForm] = useState<LinkForm>(emptyLinkForm);
+  const setLink = (k: keyof LinkForm, v: string) => setLinkForm((p) => ({ ...p, [k]: v }));
   const [saveKey, setSaveKey] = useState('C');
   const [destination, setDestination] = useState<'repertoire' | 'setlist'>(
     eventId ? 'setlist' : 'repertoire',
@@ -70,7 +96,7 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
     setSelected(null);
     setLyrics(null);
     setYouTubeUrl(null);
-    setLinkForm({ spotify: '', deezer: '', youtube: '', cifra: '', lyrics: '', cover: '' });
+    setLinkForm(emptyLinkForm());
     setSaveKey('C');
     setDestination(eventId ? 'setlist' : 'repertoire');
     setTargetEventId(eventId ?? '');
@@ -131,10 +157,31 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
     setSelected(result);
     setSaveKey('C');
     setYouTubeUrl(null);
-    setLinkForm({ spotify: '', deezer: result.deezerUrl ?? '', youtube: '', cifra: '', lyrics: '', cover: result.coverUrl ?? '' });
+    setDestination(eventId ? 'setlist' : 'repertoire');
+
+    // Já preenche tudo que veio da busca e procura os endereços exatos
+    // (Cifra Club, Deezer, Apple Music) em paralelo, sem esperar o usuário.
+    const preset = buildPlatformLinks({
+      title: result.title,
+      artist: result.artist,
+      deezerUrl: result.deezerUrl,
+      appleUrl: result.appleUrl,
+      cifraUrl: result.cifraUrl,
+    });
+    setLinkForm({
+      youtube: preset.youtube ?? '',
+      youtubeMusic: preset.youtubeMusic ?? '',
+      spotify: preset.spotify ?? '',
+      deezer: preset.deezer ?? '',
+      appleMusic: preset.appleMusic ?? '',
+      amazonMusic: preset.amazonMusic ?? '',
+      cifra: preset.cifra ?? '',
+      lyrics: preset.lyrics ?? '',
+      cover: result.coverUrl ?? '',
+    });
+
     const initialLyrics = result.plainLyrics ?? null;
     setLyrics(initialLyrics);
-    setDestination(eventId ? 'setlist' : 'repertoire');
 
     if (!initialLyrics) {
       setLyricsLoading(true);
@@ -146,6 +193,26 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
         })
         .catch(() => undefined)
         .finally(() => setLyricsLoading(false));
+    }
+
+    if (result.title.trim()) {
+      resolveSongLinks(result.title, result.artist)
+        .then(({ links, coverUrl, lyrics: cifraLyrics }) => {
+          setLinkForm((prev) => ({
+            ...prev,
+            // Endereço exato tem prioridade sobre a busca genérica.
+            deezer: links.deezer || prev.deezer,
+            appleMusic: links.appleMusic || prev.appleMusic,
+            cifra: links.cifra || prev.cifra,
+            spotify: prev.spotify || links.spotify || '',
+            youtubeMusic: prev.youtubeMusic || links.youtubeMusic || '',
+            amazonMusic: prev.amazonMusic || links.amazonMusic || '',
+            lyrics: prev.lyrics || links.lyrics || '',
+            cover: prev.cover || coverUrl || '',
+          }));
+          if (cifraLyrics) setLyrics((prev) => prev ?? cifraLyrics);
+        })
+        .catch(() => undefined);
     }
 
     fetchYouTubeLink(`${result.title} ${result.artist}`)
@@ -161,9 +228,12 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
   const buildLinks = (): SongLinks => {
     const links: SongLinks = {};
     const t = (v: string) => v.trim();
+    if (t(linkForm.youtube)) links.youtube = t(linkForm.youtube);
+    if (t(linkForm.youtubeMusic)) links.youtubeMusic = t(linkForm.youtubeMusic);
     if (t(linkForm.spotify)) links.spotify = t(linkForm.spotify);
     if (t(linkForm.deezer)) links.deezer = t(linkForm.deezer);
-    if (t(linkForm.youtube)) links.youtube = t(linkForm.youtube);
+    if (t(linkForm.appleMusic)) links.appleMusic = t(linkForm.appleMusic);
+    if (t(linkForm.amazonMusic)) links.amazonMusic = t(linkForm.amazonMusic);
     if (t(linkForm.cifra)) links.cifra = t(linkForm.cifra);
     if (t(linkForm.lyrics)) links.lyrics = t(linkForm.lyrics);
     return links;
@@ -274,7 +344,7 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
       open={open}
       onClose={onClose}
       title="Buscar música"
-      subtitle="Procure no repertório e na web (Deezer, iTunes, LRCLIB). Confira os links e confirme para cadastrar."
+      subtitle="Busque no repertório e na web. O app encontra a música no Cifra Club, Deezer, iTunes e YouTube e cadastra os links sozinho."
       wide
       footer={
         selected ? (
@@ -376,12 +446,16 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
 
             <div className="links-check">
               <span className="toolbar-label">
-                <Icon name="link" size={14} /> Confira os links. Eles ficam salvos para todos usarem.
+                <Icon name="link" size={14} /> Links encontrados automaticamente. Confira e ajuste se
+                precisar — eles ficam salvos para todos usarem.
               </span>
               {([
                 ['youtube', 'YouTube', 'https://youtube.com/watch?v=...'],
+                ['youtubeMusic', 'YouTube Music', 'https://music.youtube.com/watch?v=...'],
                 ['spotify', 'Spotify', 'https://open.spotify.com/track/...'],
                 ['deezer', 'Deezer', 'https://www.deezer.com/track/...'],
+                ['appleMusic', 'Apple Music', 'https://music.apple.com/...'],
+                ['amazonMusic', 'Amazon Music', 'https://music.amazon.com.br/...'],
                 ['cifra', 'Cifra Club', 'https://www.cifraclub.com.br/artista/musica/'],
                 ['lyrics', 'Letras', 'https://www.letras.mus.br/artista/musica/'],
               ] as const).map(([key, label, placeholder]) => {
@@ -402,7 +476,10 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
                 <input id="lk-cover" className="input input-sm" value={linkForm.cover} placeholder="Endereço da imagem da capa" onChange={(e) => setLink('cover', e.target.value)} />
                 <span />
               </div>
-              <p className="muted-text small">Toque em “Procurar” para abrir o site já pesquisando a música, copie o endereço da página certa e cole no campo.</p>
+              <p className="muted-text small">
+                O app procura a música no Cifra Club, Deezer, iTunes e YouTube e preenche os links
+                sozinho. Se algum não for encontrado, “Procurar” abre o site já com a pesquisa.
+              </p>
             </div>
 
             <div className="selected-grid">
@@ -537,7 +614,7 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
 
               {webLoading && (
                 <div className="search-loading">
-                  <span className="spinner" /> Consultando Deezer, iTunes e LRCLIB...
+                  <span className="spinner" /> Consultando Cifra Club, Deezer, iTunes e LRCLIB...
                 </div>
               )}
 
@@ -548,7 +625,7 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
                   </span>
                   <div>
                     <strong>Não achou no repertório?</strong>
-                    <p>Busque metadados no Deezer e a letra no LRCLIB com um clique.</p>
+                    <p>Um clique procura a música nas plataformas e já traz os links e a letra.</p>
                   </div>
                   <button type="button" className="btn btn-soft" onClick={runWebSearch}>
                     Buscar na web
@@ -563,7 +640,7 @@ export function WebSearchModal({ open, onClose, eventId, onSavedSong }: WebSearc
                   </span>
                   <div>
                     <strong>Cadastrar “{query.trim()}” com meus links</strong>
-                    <p>Cole os links do YouTube, Spotify, Deezer e Cifra Club e confirme.</p>
+                    <p>O app tenta achar a cifra e as plataformas; você confere antes de salvar.</p>
                   </div>
                   <button
                     type="button"

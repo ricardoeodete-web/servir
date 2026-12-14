@@ -153,8 +153,11 @@ export type EventStatus = 'rascunho' | 'publicada' | 'concluida' | 'nao_realizad
 
 export interface SongLinks {
   youtube?: string;
+  youtubeMusic?: string;
   spotify?: string;
   deezer?: string;
+  appleMusic?: string;
+  amazonMusic?: string;
   lyrics?: string;
   cifra?: string;
 }

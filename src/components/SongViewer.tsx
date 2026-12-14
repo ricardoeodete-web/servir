@@ -63,8 +63,11 @@ export function SongViewer({
 
   const linkEntries = [
     { key: 'youtube', icon: 'play', label: 'YouTube', url: links.youtube },
+    { key: 'youtubeMusic', icon: 'play', label: 'YouTube Music', url: links.youtubeMusic },
     { key: 'spotify', icon: 'music', label: 'Spotify', url: links.spotify },
     { key: 'deezer', icon: 'music', label: 'Deezer', url: links.deezer },
+    { key: 'appleMusic', icon: 'music', label: 'Apple Music', url: links.appleMusic },
+    { key: 'amazonMusic', icon: 'music', label: 'Amazon Music', url: links.amazonMusic },
     { key: 'cifra', icon: 'book', label: 'Cifra Club', url: links.cifra },
     { key: 'lyrics', icon: 'book', label: 'Letra', url: links.lyrics },
   ].filter((entry) => entry.url);
