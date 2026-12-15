@@ -313,7 +313,16 @@ export function onAuthStateChanged(_auth, cb) {
     const u = setCurrent(session?.user ?? null);
     if (!liberado && !u) {
       sessaoPronta.then(() => {
-        if (!liberado) { liberado = true; if (!AUTH.currentUser && bridge?.email) mostrarAvisoSessao(); cb(setCurrent(AUTH.currentUser ? { ...AUTH.currentUser } : null)); }
+        if (!liberado) {
+          liberado = true;
+          if (!AUTH.currentUser && bridge?.email) {
+            // Entrada direta pelo Servir: usa a identidade do bridge como
+            // usuário do app (sem pedir senha/cadastro de novo).
+            cb(setCurrent({ uid: bridge.userId, email: bridge.email }));
+          } else {
+            cb(setCurrent(AUTH.currentUser ? { ...AUTH.currentUser } : null));
+          }
+        }
       });
       return;
     }
