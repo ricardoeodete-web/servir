@@ -698,9 +698,9 @@ document.addEventListener('input',e=>{if(e.target.id==='eqbusca'){eqBusca=e.targ
 document.addEventListener('submit',e=>{if(e.target.id==='fe'){e.preventDefault();enviarEntrada()}});
 document.addEventListener('change',e=>{if(e.target.name==='papel')$('#cpin').hidden=e.target.value==='voluntario'});
 document.addEventListener('click',async e=>{
- if(e.target.closest('#sair'))return fb.A.signOut(fb.auth);
+ if(e.target.closest('#sair'))return fb.A.signOut(fb.auth).then(()=>location.replace('../'));
  const b=e.target.closest('[data-e]');if(!b)return;const a=b.dataset.e;
- if(a==='sair')return fb.A.signOut(fb.auth);
+ if(a==='sair')return fb.A.signOut(fb.auth).then(()=>location.replace('../'));
  if(a==='recarregar')return location.reload();
  if(a==='senha'){const m=$('#email').value.trim();if(!m)return $('#eerro').textContent='Escreva o e-mail e toque de novo.';
   try{await fb.A.sendPasswordResetEmail(fb.auth,m);$('#eerro').textContent='Se houver conta com este e-mail, você receberá um link.'}catch(x){$('#eerro').textContent=traduz(x)}return}
@@ -709,7 +709,7 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atualizar()},60000);
 (async()=>{
  try{
-  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=6'),import('./supabase-compat.js?v=6'),import('./supabase-compat.js?v=6')]);
+  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=9'),import('./supabase-compat.js?v=9'),import('./supabase-compat.js?v=9')]);
   const app=App.initializeApp(CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   fb={auth,db,A,F};
   col={doc:id=>{const r=id==='_config'?F.doc(db,'config','geral'):F.doc(db,'visitantes',id);

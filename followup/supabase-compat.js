@@ -58,6 +58,7 @@ const AUTH = { currentUser: null };
 let encerradoPeloApp = false;
 function setCurrent(u) {
   AUTH.currentUser = u ? { uid: u.uid ?? u.id, email: u.email } : null;
+  if (!u) { try { sessionStorage.removeItem('servir:bridge'); } catch {} }
   return AUTH.currentUser;
 }
 
@@ -371,7 +372,11 @@ export function collection(_db, name) {
   return { __table: tableOf(name), __kind: 'collection' };
 }
 export function doc(_db, name, id) {
-  // Forma do Firestore: doc(collectionRef) gera um id novo naquela coleção.
+  // Forma do Firestore: doc(collectionRef) gera um id novo naquela coleção
+  // (a coleção vem como PRIMEIRO argumento, sem o db).
+  if (_db && typeof _db === 'object' && _db.__table) {
+    return { __table: _db.__table, __id: typeof name === 'string' ? name : crypto.randomUUID(), __kind: 'doc' };
+  }
   if (name && typeof name === 'object' && name.__table) {
     return { __table: name.__table, __id: id ?? crypto.randomUUID(), __kind: 'doc' };
   }
