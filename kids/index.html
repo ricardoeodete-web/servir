@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amor e Fé Kids</title>
+  </head>
+  <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#231916;color:#fff1e8;font-family:system-ui,sans-serif">
+    <p>Abrindo o Amor e Fé Kids…</p>
+    <script>
+      // Dentro do Servir: líder/master abrem direto na área do administrador;
+      // voluntário, na área dos voluntários. A parte Família foi removida do app embutido.
+      try {
+        var b = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null');
+        var admin = b && b.role && b.role !== 'volunteer';
+        location.replace('voluntarios/' + (admin ? '?perfil=admin' : ''));
+      } catch (e) {
+        location.replace('voluntarios/');
+      }
+    </script>
+  </body>
+</html>

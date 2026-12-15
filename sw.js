@@ -1,11 +1,14 @@
 // Service worker do Servir Voluntários: permite instalar o app e abrir mesmo com internet fraca.
 // Páginas: tenta a internet primeiro (assim sempre vem a versão nova) e guarda uma cópia para quando estiver offline.
-const CACHE = 'servir-v21';
+const CACHE = 'servir-v23';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return; // dados do Supabase nunca passam pelo cache
+  const url = new URL(req.url);
+  const scopePath = new URL(self.registration.scope).pathname;
+  if (url.pathname.startsWith(`${scopePath}kids/`) || url.pathname.startsWith(`${scopePath}followup/`)) return; // apps embutidos têm o próprio service worker
   event.respondWith(
     fetch(req)
       .then((res) => {
