@@ -73,6 +73,15 @@ const APP_LABEL = 'FollowUp (Boas-Vindas)';
 let bridge = null;
 try { bridge = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null'); } catch {}
 
+if (!bridge?.email) {
+  let temSessaoServir = false;
+  try { temSessaoServir = !!localStorage.getItem('servir-supabase-session'); } catch {}
+  if (!temSessaoServir && typeof location !== 'undefined') {
+    const up = location.pathname.includes('/voluntarios/') ? '../../' : '../';
+    location.replace(up);
+  }
+}
+
 function ssoLog(m) { (window.__servirSsoLog ??= []).push(m); console.info("[servir-sso] " + m); }
 
 async function importarSessaoServir() {
