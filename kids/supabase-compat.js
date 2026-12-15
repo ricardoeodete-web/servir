@@ -19,16 +19,28 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
    cadastro/senha de novo. Se não houver sessão do Servir, o login normal
    do app continua como antes. */
 const PROFILE_TABLE = 'kids_equipe';
+const DEPT_KEY = 'kid';
+const DEPT_LABEL = 'Kids';
+const APP_LABEL = 'Amor e Fé Kids';
 let bridge = null;
 try { bridge = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null'); } catch {}
 
 async function importarSessaoServir() {
   try {
     const raw = localStorage.getItem('servir-supabase-session');
-    if (!raw) return;
-    const s = JSON.parse(raw);
-    if (s?.access_token && s?.refresh_token) {
-      await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s?.access_token && s?.refresh_token) {
+        await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
+      }
+    }
+  } catch {}
+  // Sem sessão válida: entra como anônimo (mesmo banco) para não pedir
+  // cadastro/senha de novo — o perfil é resolvido pelo e-mail/bridge.
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session && bridge?.email) {
+      await supabase.auth.signInAnonymously().catch(() => undefined);
     }
   } catch {}
 }
@@ -41,7 +53,58 @@ function papelDoBridge() {
   return role === 'master' ? 'admin' : role === 'leader' ? 'pastor' : 'voluntario';
 }
 
+
+function mostrarBloqueio() {
+  if (window.__servirBloqueio) return;
+  window.__servirBloqueio = true;
+  const up = location.pathname.includes('/voluntarios/') ? '../../' : '../';
+  const div = document.createElement('div');
+  div.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(10,8,6,.96);display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif';
+  div.innerHTML =
+    '<div style="max-width:420px;text-align:center;color:#fff1e8">' +
+    '<h2 style="margin:0 0 8px">Acesso restrito</h2>' +
+    '<p style="margin:0 0 18px;line-height:1.5">Só pode entrar no ' + APP_LABEL + ' quem está cadastrado no departamento ' + DEPT_LABEL + ' no Servir (ou é líder/administrador). Fale com a liderança para ser incluído.</p>' +
+    '<a href="' + up + '" style="display:inline-block;background:linear-gradient(135deg,#ff7a18,#f43f5e);color:#fff;font-weight:700;text-decoration:none;padding:11px 22px;border-radius:99px">Voltar ao Servir</a></div>';
+  document.body.appendChild(div);
+}
+
+async function acessoLiberado() {
+  const role = bridge?.role;
+  if (role === 'master' || role === 'leader') return true;
+  let names = Array.isArray(bridge?.departmentNames) ? bridge.departmentNames : null;
+  if (!names) {
+    try {
+      const uid = AUTH.currentUser?.uid;
+      let volId = bridge?.volunteerId;
+      if (!volId && uid) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('volunteer_id,role')
+          .eq('id', uid)
+          .maybeSingle();
+        if (prof?.role === 'master' || prof?.role === 'leader') return true;
+        volId = prof?.volunteer_id;
+        if (prof && !volId) return false; // conta do Servir sem vínculo: nenhum departamento
+      }
+      if (!volId) return true; // conta legada migrada (sem perfil no Servir): não restringe
+      const { data: vol } = await supabase.from('volunteers').select('data').eq('id', volId).maybeSingle();
+      const deptIds = vol?.data?.departmentIds ?? [];
+      if (!deptIds.length) return false;
+      const { data: deps } = await supabase.from('departments').select('data').in('id', deptIds);
+      names = (deps ?? []).map((r) => r.data?.name ?? '');
+    } catch {
+      return true;
+    }
+  }
+  const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return (names ?? []).some((n) => norm(n).includes(DEPT_KEY));
+}
+
 async function resolverPerfil(ref) {
+  if (!(await acessoLiberado())) {
+    mostrarBloqueio();
+    return null;
+  }
   const papelBridge = papelDoBridge();
   const rank = { voluntario: 0, pastor: 1, admin: 2 };
   const comPapel = (row) => {
