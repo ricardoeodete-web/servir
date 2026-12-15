@@ -113,7 +113,7 @@ const listFam=()=>found().map(k=>`<div class="card"><div class="row">${av(k)}<sp
 function vIn(){
  if(!S.kids.length)return `<h2>Check-in</h2><div class="empty">${ico('smile')}<p>Cadastre a criança junto com o responsável para começar.</p><button class="btn" data-a="go">${ico('plus')}Cadastrar criança</button></div>`;
  const act=S.checks.filter(c=>!c.out);
- let h=`<h2>Check-in</h2><p class="mut" style="margin:0 0 8px">Escolha quem vai para a sala hoje.</p><button class="btn w" style="margin:8px 0" data-a="scan">${ico('qr')}Ler QR code do filho</button>${srch()}<div id="kl">${listIn()}</div>`;
+ let h=`<h2>Check-in</h2><p class="mut" style="margin:0 0 8px">Escolha quem vai para a sala hoje.</p>${srch()}<div id="kl">${listIn()}</div>`;
  const gs=[],seen={};S.kids.filter(k=>sel.has(k.id)).forEach(k=>resp(k).forEach(r=>{if(!seen[r.tel]){seen[r.tel]=1;gs.push(r)}}));
  if(gs.length)h+=`<div class="fm" style="margin:14px 0"><label>Quem está deixando<select id="who">${gs.map(g=>`<option value="${esc(g.tel)}">${esc(g.nome)} (${esc(g.rel)})</option>`).join('')}</select></label></div>`;
  h+=`<button class="btn w" style="margin-top:12px" data-a="checkin" ${sel.size?'':'disabled'}>${ico('in')}Fazer check-in${sel.size?' ('+sel.size+')':''}</button>`;
@@ -183,7 +183,7 @@ function render(){
 }
 const photo=p=>`<label class="cam"><span id="pv">${p?`<img class="av big" src="${p}" alt="">`:`<span class="av big">${ico('cam')}</span>`}</span><span><b>Tirar foto</b><small>Opcional. Abre a câmera do celular.</small></span><input id="kp" type="file" accept="image/*" capture="environment" hidden></label>`;
 function open(html){$('#sheet').innerHTML=`<div class="bd" data-a="close"></div><div class="sh" role="dialog">${html}</div>`;$('#sheet').hidden=false}
-const shut=()=>{stopScan();$('#sheet').hidden=true;$('#sheet').innerHTML=''};
+const shut=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
 const hd=t=>`<div class="hd"><h2 style="margin:0">${t}</h2><button class="ib" data-a="close" aria-label="Fechar">${ico('x')}</button></div>`;
 function sheetK(id){const k=S.kids.find(x=>x.id===id)||{},r=k.resp||[];pend=k.foto||'';
  const rf=(i,t)=>{const x=r[i]||{};return `<h3 style="margin-top:8px">${t}</h3><label>Nome<input id="rn${i}" value="${esc(x.nome||'')}" autocomplete="off"></label><label>Parentesco<select id="rr${i}">${['Mãe','Pai','Avó','Avô','Tia','Tio','Outro'].map(o=>`<option ${(x.rel||(i?'Pai':'Mãe'))===o?'selected':''}>${o}</option>`).join('')}</select></label><label>WhatsApp com DDD<input id="rt${i}" type="tel" inputmode="tel" value="${esc(x.tel||'')}" placeholder="(11) 99999-9999"></label><label class="sel" style="margin:0"><input id="rx${i}" type="checkbox" ${x.retira===false?'':'checked'}><span class="grow">Autorizado a retirar a criança</span></label>`};
@@ -192,22 +192,6 @@ function sheetM(c){const k=kid(c.kid),rs=resp(k);
  open(`${hd('Mensagem ao responsável')}<div class="row" style="margin:10px 0">${av(k)}<span><b>${esc(k.nome)}</b><small>${c.room}</small></span></div>`+(rs.length?`<div class="chips">${TP.map((t,i)=>`<button data-a="tpk" data-c="${c.id}" data-id="${i}">${esc(t(k).slice(0,28))}...</button>`).join('')}</div><div class="fm" style="margin-top:12px"><textarea id="mx" rows="4">${esc(hi(k))}</textarea>${rs.map(r=>`<a class="btn wab w wl" data-tel="${esc(r.tel)}" target="_blank" rel="noopener">${ico('wa')}Enviar para ${esc(r.nome)} (${esc(r.rel)})</a>`).join('')}</div>`:`<p class="mut">Esta criança não tem responsável com WhatsApp. Edite o cadastro na aba Família.</p>`));links()}
 function prevSala(){const s=$('#sp');if(!s)return;const d=val('#kb');s.textContent=d?'Sala: '+room(age(d))+' ('+age(d)+' anos)':''}
 
-
-let stream=null,scanT=null,jsq=null;
-function stopScan(){clearInterval(scanT);scanT=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-const loadJsQR=()=>jsq||(jsq=new Promise((ok,no)=>{if(window.jsQR)return ok(window.jsQR);const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';e.onload=()=>ok(window.jsQR);e.onerror=no;document.head.appendChild(e)}));
-async function decode(src,w,h){
- if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(src);if(r[0])return r[0].rawValue}catch(e){}}
- try{const J=await loadJsQR(),k=Math.min(1,1000/Math.max(w,h)),cw=Math.round(w*k),ch=Math.round(h*k),c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');x.drawImage(src,0,0,cw,ch);const r=J(x.getImageData(0,0,cw,ch).data,cw,ch);return r?r.data:''}catch(e){return ''}}
-function hit(txt){const m=/^AFK:(.+)$/.exec(txt||''),k=m&&S.kids.find(x=>x.id===m[1]);
- if(!k)return say('QR não reconhecido. Tente de novo ou digite o código na busca.');
- stopScan();shut();if(inRoom(k.id))return say(k.nome+' já está na sala.');
- sel.add(k.id);q='';say(k.nome+' encontrado(a). Confirme o check-in.');setTimeout(()=>{const e=document.querySelector('[data-k="'+k.id+'"]');if(e)e.scrollIntoView({block:'center'})},60)}
-async function scanSheet(){
- open(`${hd('Ler QR code')}<video id="vd" playsinline muted style="width:100%;border-radius:18px;background:#000;aspect-ratio:1;object-fit:cover"></video><p class="mut" id="sm">Aponte para o QR code no celular do responsável.</p><label class="btn2 w">${ico('cam')}Tirar foto do QR<input id="qf" type="file" accept="image/*" capture="environment" hidden></label><p class="mut">Ou feche e digite o código de 6 letras na busca.</p>`);
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=$('#vd');if(!v){stopScan();return}v.srcObject=stream;await v.play();let busy=false;
-  scanT=setInterval(async()=>{if(busy||!v.videoWidth)return;busy=true;try{const t=await decode(v,v.videoWidth,v.videoHeight);if(t)hit(t)}catch(e){}busy=false},350)}
- catch(e){const m=$('#sm');if(m)m.textContent='Não foi possível abrir a câmera. Use "Tirar foto do QR" ou digite o código na busca.'}}
 
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtD=d=>d?d.split('-').reverse().join('/'):'';
@@ -249,7 +233,7 @@ const A={
   if(tipo==='fa')S.kids.filter(k=>k.pai===id).forEach(k=>ops.push(deleteDoc(doc(db,'criancas',k.id))));
   Promise.all(ops).then(()=>say('Acesso removido.')).catch(fail)},
  rdata(b){relData=b.dataset.id;render()},
- scan(){scanSheet()},
+ 
  go(){tab='fam';render();sheetK('')},
  close:shut,
  openk(b){sheetK(b.dataset.id)},
