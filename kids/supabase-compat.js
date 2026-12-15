@@ -394,7 +394,7 @@ const resolveSentinels = (value) => {
   return value;
 };
 
-const snapOf = (row) => ({ exists: () => !!row, id: row?.id, data: () => row?.data });
+const snapOf = (row) => ({ exists: () => !!row, id: row?.id, data: () => row?.data, metadata: { hasPendingWrites: false, fromCache: false } });
 
 async function rpcPin(pin, papel) {
   const { data, error } = await supabase.rpc(PIN_RPC, { p_pin: String(pin ?? ''), p_papel: papel });
@@ -494,6 +494,7 @@ export async function getDocs(target) {
     docs: rows.map(snapOf),
     empty: !rows.length,
     size: rows.length,
+    metadata: { hasPendingWrites: false, fromCache: false },
     forEach: (fn) => rows.forEach((r) => fn(snapOf(r))),
   };
 }
@@ -510,6 +511,7 @@ export function onSnapshot(target, onNext, onError) {
           docs: rows.map(snapOf),
           empty: !rows.length,
           size: rows.length,
+          metadata: { hasPendingWrites: false, fromCache: false },
           forEach: (fn) => rows.forEach((r) => fn(snapOf(r))),
         });
     } catch (e) {
