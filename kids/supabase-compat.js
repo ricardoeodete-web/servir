@@ -26,14 +26,26 @@ let bridge = null;
 try { bridge = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null'); } catch {}
 
 async function importarSessaoServir() {
+  const tentar = async (tokens) => {
+    if (!tokens?.access_token || !tokens?.refresh_token) return false;
+    const { data, error } = await supabase.auth.setSession({
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
+    });
+    return !error && !!data.session;
+  };
+  // 1) tokens entregues pelo botão do Servir (bridge)  2) sessão guardada  3) repetição curta
+  try {
+    if (await tentar(bridge?.tokens)) return;
+  } catch {}
   try {
     const raw = localStorage.getItem('servir-supabase-session');
-    if (raw) {
-      const s = JSON.parse(raw);
-      if (s?.access_token && s?.refresh_token) {
-        await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
-      }
-    }
+    if (raw && (await tentar(JSON.parse(raw)))) return;
+  } catch {}
+  await new Promise((r) => setTimeout(r, 900));
+  try {
+    const raw2 = localStorage.getItem('servir-supabase-session');
+    if (raw2 && (await tentar(JSON.parse(raw2)))) return;
   } catch {}
   // Sem sessão válida: entra como anônimo (mesmo banco) para não pedir
   // cadastro/senha de novo — o perfil é resolvido pelo e-mail/bridge.
@@ -43,6 +55,21 @@ async function importarSessaoServir() {
       await supabase.auth.signInAnonymously().catch(() => undefined);
     }
   } catch {}
+}
+
+function mostrarAvisoSessao() {
+  if (window.__servirAviso) return;
+  window.__servirAviso = true;
+  const up = location.pathname.includes('/voluntarios/') ? '../../' : '../';
+  const div = document.createElement('div');
+  div.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:99999;background:#171a2b;color:#fff;border-radius:14px;padding:14px 16px;font-family:system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.45);display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+  div.innerHTML =
+    '<span style="flex:1;min-width:220px;font-size:14px;line-height:1.45">Não consegui entrar automaticamente com a sua conta do Servir. Feche e entre pelo botão no Servir, ou tente de novo:</span>' +
+    '<button id="__servirRetry" style="background:linear-gradient(135deg,#ff7a18,#f43f5e);color:#fff;border:0;font-weight:700;padding:9px 16px;border-radius:99px;cursor:pointer">Tentar de novo</button>' +
+    '<a href="' + up + '" style="color:#93c5fd;font-size:13px">Voltar ao Servir</a>';
+  document.body.appendChild(div);
+  const btn = div.querySelector('#__servirRetry');
+  if (btn) btn.addEventListener('click', () => location.reload());
 }
 const sessaoPronta = importarSessaoServir();
 
@@ -133,8 +160,8 @@ async function resolverPerfil(ref) {
     };
     const { error } = await supabase
       .from(ref.__table)
-      .upsert({ id: ref.__id, data, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-    if (!error) return { id: ref.__id, data };
+      .upsert({ id: bridge?.userId || ref.__id, data, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (!error) return { id: bridge?.userId || ref.__id, data };
   }
   return null;
 }
@@ -226,7 +253,7 @@ export function onAuthStateChanged(_auth, cb) {
     const u = setCurrent(session?.user ?? null);
     if (!liberado && !u) {
       sessaoPronta.then(() => {
-        if (!liberado) { liberado = true; cb(setCurrent(AUTH.currentUser ? { ...AUTH.currentUser } : null)); }
+        if (!liberado) { liberado = true; if (!AUTH.currentUser && bridge?.email) mostrarAvisoSessao(); cb(setCurrent(AUTH.currentUser ? { ...AUTH.currentUser } : null)); }
       });
       return;
     }
