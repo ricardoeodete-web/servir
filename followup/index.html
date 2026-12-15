@@ -232,7 +232,7 @@ button.pcab{cursor:pointer}
 .perfil{grid-auto-flow:row}
 @media(max-width:760px){.perfil{width:auto;display:flex;align-items:center;gap:8px}.perfil span{display:none}}
 </style>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/"></head>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com"></head>
 <body>
 <div id="splash" aria-hidden="true"></div>
 <div id="entrada" class="entrada"><p>Abrindo…</p></div>
@@ -709,7 +709,7 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atualizar()},60000);
 (async()=>{
  try{
-  const[App,A,F]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
+  const[App,A,F]=await Promise.all([import('./supabase-compat.js'),import('./supabase-compat.js'),import('./supabase-compat.js')]);
   const app=App.initializeApp(CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   fb={auth,db,A,F};
   col={doc:id=>{const r=id==='_config'?F.doc(db,'config','geral'):F.doc(db,'visitantes',id);

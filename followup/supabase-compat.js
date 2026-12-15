@@ -1,0 +1,310 @@
+// Camada de compatibilidade Firebase → Supabase (apps embutidos no Servir).
+// Expõe a mesma API que os apps usam (auth + firestore) sobre o Supabase,
+// nas tabelas deste app (prefixo), no formato id + data (jsonb) — mesmo
+// desenho das tabelas do Servir. A RLS do Supabase vale para o usuário
+// logado, substituindo as regras do Firestore.
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const SUPABASE_URL = 'https://cftcemvosvphuuymkrmj.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_6vmRB6SV3K1B4MeSOKY1rQ_VUUtVw8I';
+const PREFIX = 'followup_';
+const PIN_RPC = 'validar_pin_followup';
+const PIN_TABLE = null;
+const PROOF_TABLE = 'followup_provas';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const tableOf = (name) => (name.startsWith(PREFIX) ? name : PREFIX + name);
+
+/* ------------------------------ Auth ------------------------------ */
+
+function mapAuthError(error) {
+  const msg = (error?.message ?? '').toLowerCase();
+  let code = 'auth/internal-error';
+  if (msg.includes('already registered') || msg.includes('already been registered') || msg.includes('already exists')) {
+    code = 'auth/email-already-in-use';
+  } else if (msg.includes('invalid email')) {
+    code = 'auth/invalid-email';
+  } else if (msg.includes('invalid login') || msg.includes('invalid credentials') || msg.includes('user not found')) {
+    code = 'auth/invalid-credential';
+  } else if (msg.includes('password should be at least') || msg.includes('weak')) {
+    code = 'auth/weak-password';
+  } else if (msg.includes('email not confirmed')) {
+    code = 'auth/email-not-confirmed';
+  } else if (msg.includes('rate limit')) {
+    code = 'auth/too-many-requests';
+  }
+  const e = new Error(error?.message ?? code);
+  e.code = code;
+  return e;
+}
+
+const AUTH = { currentUser: null };
+function setCurrent(u) {
+  AUTH.currentUser = u ? { uid: u.uid ?? u.id, email: u.email } : null;
+  return AUTH.currentUser;
+}
+export function getAuth() {
+  return AUTH;
+}
+export const browserLocalPersistence = '__local__';
+export const browserSessionPersistence = '__session__';
+export async function setPersistence() {
+  return;
+}
+export async function signInWithEmailAndPassword(_auth, email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw mapAuthError(error);
+  return { user: setCurrent(data.user) };
+}
+export async function createUserWithEmailAndPassword(_auth, email, password) {
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  if (error) throw mapAuthError(error);
+  let user = data.user;
+  if (!data.session) {
+    // Projeto pode exigir confirmação de e-mail: tenta entrar na hora;
+    // se não conseguir, o erro orienta a confirmar pelo link.
+    const { data: si } = await supabase.auth
+      .signInWithPassword({ email, password })
+      .catch(() => ({ data: { session: null, user: null } }));
+    if (si?.session?.user) user = si.session.user;
+    else if (!user) {
+      const e = new Error('auth/email-not-confirmed');
+      e.code = 'auth/email-not-confirmed';
+      throw e;
+    }
+  }
+  return { user: setCurrent(user) };
+}
+export async function sendPasswordResetEmail(_auth, email) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  if (error) throw mapAuthError(error);
+}
+export async function signOut() {
+  setCurrent(null);
+  await supabase.auth.signOut().catch(() => undefined);
+}
+export async function deleteUser() {
+  // Sem exclusão de conta pelo cliente: só sai. A conta órfã sem cadastro
+  // é tratada pelo app ("sem cadastro de voluntário. Use Primeiro acesso").
+  setCurrent(null);
+  await supabase.auth.signOut().catch(() => undefined);
+}
+export async function updateProfile(_user, profile) {
+  if (profile && typeof profile.displayName === 'string') {
+    await supabase.auth.updateUser({ data: { name: profile.displayName } }).catch(() => undefined);
+  }
+}
+export function onAuthStateChanged(_auth, cb) {
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    cb(setCurrent(session?.user ?? null));
+  });
+  const fn = () => data.subscription.unsubscribe();
+  fn.unsubscribe = fn;
+  return fn;
+}
+
+/* ------------------------------ Firestore ------------------------------ */
+
+export function initializeApp() {
+  return {};
+}
+export function getFirestore() {
+  return {};
+}
+export function collection(_db, name) {
+  return { __table: tableOf(name), __kind: 'collection' };
+}
+export function doc(_db, name, id) {
+  return { __table: tableOf(name), __id: id ?? crypto.randomUUID(), __kind: 'doc' };
+}
+export function query(col, ...constraints) {
+  return { __table: col.__table, __kind: 'query', __filters: constraints.filter((c) => c && c.__field) };
+}
+export function where(field, op, value) {
+  return { __field: field, __op: op, __value: value };
+}
+export function serverTimestamp() {
+  return { __serverTimestamp: true };
+}
+
+const resolveSentinels = (value) => {
+  if (value && typeof value === 'object') {
+    if (value.__serverTimestamp) return new Date().toISOString();
+    if (Array.isArray(value)) return value.map(resolveSentinels);
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = resolveSentinels(v);
+    return out;
+  }
+  return value;
+};
+
+const snapOf = (row) => ({ exists: () => !!row, id: row?.id, data: () => row?.data });
+
+async function rpcPin(pin, papel) {
+  const { data, error } = await supabase.rpc(PIN_RPC, { p_pin: String(pin ?? ''), p_papel: papel });
+  return !error && data === true;
+}
+function permDenied() {
+  const e = new Error('permission-denied');
+  e.code = 'permission-denied';
+  return e;
+}
+
+async function upsertRow(ref, data) {
+  const clean = resolveSentinels(data);
+  const { error } = await supabase
+    .from(ref.__table)
+    .upsert({ id: ref.__id, data: clean, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+  if (error) throw error;
+  return { id: ref.__id };
+}
+
+export async function getDoc(ref) {
+  const { data, error } = await supabase.from(ref.__table).select('id,data').eq('id', ref.__id).maybeSingle();
+  if (error) throw error;
+  return snapOf(data);
+}
+
+export async function setDoc(ref, data) {
+  let payload = data;
+  if (PIN_TABLE && ref.__table === PIN_TABLE && data && typeof data === 'object' && 'pin' in data) {
+    const ok = await rpcPin(data.pin, data.papel);
+    if (!ok) throw permDenied();
+    const { pin, ...rest } = data;
+    payload = rest;
+  }
+  return upsertRow(ref, payload);
+}
+
+export async function addDoc(col, data) {
+  const ref = { __table: col.__table, __id: crypto.randomUUID() };
+  await upsertRow(ref, data);
+  return { id: ref.__id };
+}
+
+export async function updateDoc(ref, patch) {
+  const current = await getDoc(ref);
+  if (!current.exists()) {
+    const e = new Error('Documento não encontrado.');
+    e.code = 'not-found';
+    throw e;
+  }
+  const merged = { ...current.data(), ...resolveSentinels(patch) };
+  const { error } = await supabase
+    .from(ref.__table)
+    .upsert({ id: ref.__id, data: merged, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+  if (error) throw error;
+}
+
+export async function deleteDoc(ref) {
+  const { error } = await supabase.from(ref.__table).delete().eq('id', ref.__id);
+  if (error) throw error;
+}
+
+function applyFilters(qb, filters) {
+  let out = qb;
+  for (const f of filters ?? []) {
+    const col = `data->>${f.__field}`;
+    const v = f.__value;
+    switch (f.__op) {
+      case '==': out = out.eq(col, v); break;
+      case '!=': out = out.neq(col, v); break;
+      case '>': out = out.gt(col, v); break;
+      case '>=': out = out.gte(col, v); break;
+      case '<': out = out.lt(col, v); break;
+      case '<=': out = out.lte(col, v); break;
+    }
+  }
+  return out;
+}
+
+async function fetchRows(target) {
+  let qb = supabase.from(target.__table).select('id,data');
+  if (target.__kind === 'doc') qb = qb.eq('id', target.__id);
+  else qb = applyFilters(qb, target.__filters);
+  const { data, error } = await qb;
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getDocs(target) {
+  const rows = await fetchRows(target);
+  return {
+    docs: rows.map(snapOf),
+    empty: !rows.length,
+    size: rows.length,
+    forEach: (fn) => rows.forEach((r) => fn(snapOf(r))),
+  };
+}
+
+export function onSnapshot(target, onNext, onError) {
+  let alive = true;
+  const emit = async () => {
+    try {
+      const rows = await fetchRows(target);
+      if (!alive) return;
+      if (target.__kind === 'doc') onNext(snapOf(rows[0]));
+      else
+        onNext({
+          docs: rows.map(snapOf),
+          empty: !rows.length,
+          size: rows.length,
+          forEach: (fn) => rows.forEach((r) => fn(snapOf(r))),
+        });
+    } catch (e) {
+      if (alive && onError) onError(e);
+    }
+  };
+  emit();
+  const channel = supabase
+    .channel(`compat-${target.__table}-${Math.random().toString(36).slice(2, 9)}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: target.__table }, () => {
+      emit();
+    })
+    .subscribe();
+  const fn = () => {
+    alive = false;
+    supabase.removeChannel(channel).catch(() => undefined);
+  };
+  fn.unsubscribe = fn;
+  return fn;
+}
+
+export function writeBatch(_db) {
+  const ops = [];
+  const batch = {
+    set(ref, data) {
+      ops.push({ type: 'set', ref, data });
+      return batch;
+    },
+    update(ref, patch) {
+      ops.push({ type: 'update', ref, patch });
+      return batch;
+    },
+    delete(ref) {
+      ops.push({ type: 'delete', ref });
+      return batch;
+    },
+    async commit() {
+      // PIN (FollowUp): valida a prova antes de gravar qualquer coisa.
+      if (PROOF_TABLE) {
+        const proof = ops.find((o) => o.type === 'set' && o.ref.__table === PROOF_TABLE);
+        if (proof) {
+          const usersOp = ops.find((o) => o.type === 'set' && o.ref.__table === PREFIX + 'usuarios');
+          const papel = usersOp?.data?.papel;
+          if (papel && papel !== 'voluntario') {
+            const ok = await rpcPin(proof.data?.pin, papel);
+            if (!ok) throw permDenied();
+          }
+        }
+      }
+      for (const op of ops) {
+        if (PROOF_TABLE && op.ref.__table === PROOF_TABLE) continue; // prova do PIN não persiste
+        if (op.type === 'set') await setDoc(op.ref, op.data);
+        else if (op.type === 'update') await updateDoc(op.ref, op.patch);
+        else if (op.type === 'delete') await deleteDoc(op.ref);
+      }
+    },
+  };
+  return batch;
+}
