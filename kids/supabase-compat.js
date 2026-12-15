@@ -18,24 +18,20 @@ const PROOF_TABLE = null;
 // de setSession. Fontes: tokens do clique (bridge) ou sessão guardada.
 function semearSessaoSupabase() {
   try {
-    let tokens = null;
-    let user = null;
+    const cand = [];
     try {
       const b = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null');
-      if (b?.tokens) {
-        tokens = b.tokens;
-        user = { id: b.userId, email: b.email };
-      }
+      if (b?.tokens) cand.push({ t: b.tokens, u: { id: b.userId, email: b.email } });
     } catch {}
-    if (!tokens) {
+    try {
       const raw = localStorage.getItem('servir-supabase-session');
-      if (raw) {
-        const s = JSON.parse(raw);
-        tokens = s;
-        user = s?.user;
-      }
-    }
-    if (!tokens?.access_token || !tokens?.refresh_token) return;
+      if (raw) { const s = JSON.parse(raw); cand.push({ t: s, u: s?.user }); }
+    } catch {}
+    cand.sort((x, y) => (y.t?.expires_at || 0) - (x.t?.expires_at || 0));
+    const best = cand.find((c) => c.t?.access_token && c.t?.refresh_token);
+    if (!best) return;
+    const tokens = best.t;
+    const user = best.u;
     const ref = new URL(SUPABASE_URL).hostname.split('.')[0];
     localStorage.setItem(
       'sb-' + ref + '-auth-token',
@@ -54,6 +50,19 @@ function semearSessaoSupabase() {
 }
 semearSessaoSupabase();
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Mantém UMA sessão só: quando este app renova o token, devolve a versão nova
+// ao armazenamento do Servir (mesmo usuário). Sem isso o Servir fica com um
+// refresh token já usado, o Supabase invalida a sessão e pede senha de novo.
+supabase.auth.onAuthStateChange((ev, s) => {
+  if (ev !== 'TOKEN_REFRESHED' && ev !== 'SIGNED_IN') return;
+  if (!s?.access_token || !s?.refresh_token || s.user?.is_anonymous) return;
+  try {
+    const raw = localStorage.getItem('servir-supabase-session');
+    const old = raw ? JSON.parse(raw) : null;
+    if (!old || (old.user?.id && s.user?.id && old.user.id !== s.user.id)) return;
+    localStorage.setItem('servir-supabase-session', JSON.stringify({ ...old, access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at ?? old.expires_at }));
+  } catch {}
+});
 
 /* Login único com o Servir: importa a sessão do Servir (mesmo Supabase) e
    resolve o perfil deste app pelo e-mail/papel do Servir — sem pedir
@@ -90,19 +99,21 @@ async function importarSessaoServir() {
       return false;
     }
   };
-  // 1) tokens entregues pelo botão do Servir (bridge)  2) sessão guardada  3) repetição curta
+  // O cliente já pode ter nascido logado (sessão plantada acima): não renova de novo.
   try {
-    if (await tentar(bridge?.tokens)) return;
+    const { data: cur } = await supabase.auth.getSession();
+    if (cur?.session) { ssoLog('sessao ja ativa'); return; }
   } catch {}
-  try {
-    const raw = localStorage.getItem('servir-supabase-session');
-    if (raw && (await tentar(JSON.parse(raw)))) return;
-  } catch {}
+  // Tenta as fontes da mais nova para a mais antiga (guardada e bridge), e de novo após uma pausa curta.
+  const fontes = () => {
+    const l = [];
+    try { const raw = localStorage.getItem('servir-supabase-session'); if (raw) l.push(JSON.parse(raw)); } catch {}
+    if (bridge?.tokens) l.push(bridge.tokens);
+    return l.sort((x, y) => (y?.expires_at || 0) - (x?.expires_at || 0));
+  };
+  for (const t of fontes()) { if (await tentar(t)) return; }
   await new Promise((r) => setTimeout(r, 900));
-  try {
-    const raw2 = localStorage.getItem('servir-supabase-session');
-    if (raw2 && (await tentar(JSON.parse(raw2)))) return;
-  } catch {}
+  for (const t of fontes()) { if (await tentar(t)) return; }
   // Sem sessão válida: entra como anônimo (mesmo banco) para não pedir
   // cadastro/senha de novo — o perfil é resolvido pelo e-mail/bridge.
   try {
