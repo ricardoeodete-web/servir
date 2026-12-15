@@ -135,6 +135,7 @@ function mostrarAvisoSessao() {
   window.__servirAviso = true;
   const up = location.pathname.includes('/voluntarios/') ? '../../' : '../';
   const div = document.createElement('div');
+  div.id = '__servirAviso';
   div.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:99999;background:#171a2b;color:#fff;border-radius:14px;padding:14px 16px;font-family:system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.45);display:flex;gap:12px;align-items:center;flex-wrap:wrap';
   const logTxt = (window.__servirSsoLog || []).join(' · ');
   div.innerHTML =
@@ -323,11 +324,13 @@ export async function updateProfile(_user, profile) {
   }
 }
 export function onAuthStateChanged(_auth, cb) {
-  // Entrada direta pelo Servir: com bridge presente, o usuário já nasce
-  // conhecido — nenhum formulário de senha aparece.
   if (bridge?.email && !encerradoPeloApp) {
     setCurrent({ uid: bridge.userId, email: bridge.email });
   }
+  const emit = (val) => {
+    if (val) document.getElementById('__servirAviso')?.remove();
+    cb(val);
+  };
   let liberado = false;
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
     let u = setCurrent(session?.user ?? null);
@@ -339,28 +342,28 @@ export function onAuthStateChanged(_auth, cb) {
         if (!liberado) {
           liberado = true;
           if (!AUTH.currentUser && bridge?.email && !encerradoPeloApp) {
-            cb(setCurrent({ uid: bridge.userId, email: bridge.email }));
+            emit(setCurrent({ uid: bridge.userId, email: bridge.email }));
           } else {
             if (!AUTH.currentUser && bridge?.email) mostrarAvisoSessao();
-            cb(setCurrent(AUTH.currentUser ? { ...AUTH.currentUser } : null));
+            emit(setCurrent(AUTH.currentUser ? { ...AUTH.currentUser } : null));
           }
         }
       });
       return;
     }
     liberado = true;
-    if (!u && bridge?.email) {
+    if (!u && bridge?.email && !encerradoPeloApp) {
       sessaoPronta.then(() => {
         if (!AUTH.currentUser) mostrarAvisoSessao();
       });
     }
-    cb(u);
+    emit(u);
   });
   if (bridge?.email && AUTH.currentUser && !encerradoPeloApp) {
     queueMicrotask(() => {
       if (!liberado) {
         liberado = true;
-        cb(AUTH.currentUser);
+        emit(AUTH.currentUser);
       }
     });
   }

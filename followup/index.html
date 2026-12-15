@@ -282,10 +282,10 @@ const fFone=f=>f.length===11?`(${f.slice(0,2)}) ${f.slice(2,7)}-${f.slice(7)}`:f
 const PADRAO='Aqui é da Igreja Amor e Fé. Seja muito bem-vindo! Foi uma alegria receber você em nossa casa.';
 let modelo=PADRAO,tipos=[],cAb=null,DEP=[];
 let V=[],col=null,tela='painel',aberto=null,filtro='',busca='',periodo=30,confirma=null,flash='',falha='',modo='carregando';
-const PAPEL={voluntario:'Recepção',pastor:'Pastores',admin:'Administrador'},NOME_PAPEL={voluntario:'Voluntário',pastor:'Pastor',admin:'Administrador'};
+const PAPEL={voluntario:'Recepção',pastor:'Líderes',admin:'Administrador'},NOME_PAPEL={voluntario:'Voluntário',pastor:'Líder',admin:'Administrador'};
 let eqBusca='',eqPapel='',eqAberto=null,eu=null,equipe=[],fb=null,ouvintes=[];
 const perfil=()=>PAPEL[eu?.papel]||'Recepção';
-const MENUS={Administrador:['painel','cadastro','visitantes','whatsapp','acompanhamento','relatorios'],Pastores:['painel','cadastro','visitantes','acompanhamento','relatorios'],'Recepção':['mural','cadastro']};
+const MENUS={Administrador:['painel','cadastro','visitantes','whatsapp','acompanhamento','relatorios'],Líderes:['painel','cadastro','visitantes','acompanhamento','relatorios'],'Recepção':['mural','cadastro']};
 const ROT={mural:'Mural',painel:'Painel',cadastro:'Cadastro',visitantes:'Visitantes',whatsapp:'Pendências',acompanhamento:'Jornada',relatorios:'Relatórios'};
 
 function status(v){
@@ -379,7 +379,7 @@ const muralHtml=n=>{
 };
 const T={
 equipe(){
- const g=[['','Todos'],['voluntario','Voluntários'],['pastor','Pastores'],['admin','Admins']];
+ const g=[['','Todos'],['voluntario','Voluntários'],['pastor','Líderes'],['admin','Admins']];
  return cab('Equipe','Toque em uma pessoa para editar.')+(flash?`<div class="aviso" role="status"><b>${esc(flash)}</b></div>`:'')+
  `<input id="eqbusca" value="${esc(eqBusca)}" placeholder="Buscar por nome ou e-mail" aria-label="Buscar por nome ou e-mail">
  <div class="eqfiltros">${g.map(([k,n])=>`<button class="b mini ${eqPapel===k?'ativo':''}" aria-pressed="${eqPapel===k}" data-a="eqfiltro" data-t="${k}">${n} ${equipe.filter(u=>!k||u.papel===k).length}</button>`).join('')}</div>
@@ -565,7 +565,7 @@ function tela_entrada(html){
 const escolhaPapel=()=>`<fieldset><legend>Entrar na equipe como</legend><div class="chips">${Object.entries(NOME_PAPEL).map(([k,n])=>`<label><input type="radio" name="papel" value="${k}" ${k==='voluntario'?'checked':''}><span>${n}</span></label>`).join('')}</div></fieldset><label id="cpin" hidden>PIN recebido<input id="pin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>`;
 function formulario(msg=''){
  const campos=aba==='criar'?`<label>Seu nome<input id="unome" maxlength="80" autocomplete="name"></label>`:'';
- tela_entrada(`<p class="sub">${aba==='criar'?'Cadastre-se como voluntário. Pastores e administradores usam o PIN recebido.':aba==='concluir'?'Falta concluir o seu cadastro.':'Entre com seu e-mail e senha.'}</p>
+ tela_entrada(`<p class="sub">${aba==='criar'?'Cadastre-se como voluntário. Líderes e administradores usam o PIN recebido.':aba==='concluir'?'Falta concluir o seu cadastro.':'Entre com seu e-mail e senha.'}</p>
  <form id="fe" class="caixa" novalidate>${aba==='concluir'?'<label>Seu nome<input id="unome" maxlength="80"></label>':campos+`<label>E-mail<input id="email" type="email" autocomplete="email"></label><label>Senha${aba==='criar'?' (mínimo de 6 caracteres)':''}<input id="senha" type="password" autocomplete="${aba==='criar'?'new-password':'current-password'}"></label>`}
  ${aba!=='concluir'?'<label class="check"><input type="checkbox" id="lembrar"><span>Lembrar minha senha</span></label>':''}
  ${aba!=='entrar'?escolhaPapel():''}<p class="erro" id="eerro" role="alert">${esc(msg)}</p>
@@ -615,7 +615,7 @@ function atualizar(){
  desenhar();
 }
 const semAcesso=()=>{falha='Não foi possível carregar os dados. Verifique a conexão.';avisos()};
-// Pastor/admin: cria o relato de visitantes antigos que ainda não estão no mural
+// Líder/admin: cria o relato de visitantes antigos que ainda não estão no mural
 const tentouMural=new Set();
 function preencherMural(){
  const{db,F}=fb;
@@ -709,7 +709,7 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atualizar()},60000);
 (async()=>{
  try{
-  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=10'),import('./supabase-compat.js?v=10'),import('./supabase-compat.js?v=10')]);
+  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=11'),import('./supabase-compat.js?v=11'),import('./supabase-compat.js?v=11')]);
   const app=App.initializeApp(CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   fb={auth,db,A,F};
   col={doc:id=>{const r=id==='_config'?F.doc(db,'config','geral'):F.doc(db,'visitantes',id);
