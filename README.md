@@ -17,16 +17,6 @@ npm run build     # checagem TypeScript + build de produção
 npm run preview   # serve o build localmente (com proxy do Deezer)
 ```
 
-## Perfis de demonstração
-
-Na tela de login, use qualquer e-mail/senha ou escolha um perfil:
-
-- **Administrador Master** — acesso total, configurações, relatórios e todos os departamentos.
-- **Líder de Louvor** — escopo no departamento de Louvor; cria escalas e gerencia a equipe.
-- **Voluntária (Mariana Souza)** — confirma presença, solicita troca, faz check-in e registra o termômetro emocional.
-
-Os dados ficam no `localStorage` (`servir-app-state-v1`). Para voltar ao estado inicial, use **Restaurar demo** na barra lateral ou apague essa chave.
-
 ## O que está implementado
 
 ### Escalas e pessoas
