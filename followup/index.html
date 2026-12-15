@@ -232,7 +232,7 @@ button.pcab{cursor:pointer}
 .perfil{grid-auto-flow:row}
 @media(max-width:760px){.perfil{width:auto;display:flex;align-items:center;gap:8px}.perfil span{display:none}}
 </style>
-</head>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/"></head>
 <body>
 <div id="splash" aria-hidden="true"></div>
 <div id="entrada" class="entrada"><p>Abrindo…</p></div>
@@ -720,11 +720,11 @@ setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atuali
       F.setDoc(F.doc(db,'depoimentos',id),{texto:d.experiencia.trim().slice(0,500),tipo:d.tipo||'',criado:d.criado,por:auth.currentUser.uid}).catch(()=>{});
     },
     delete:async()=>{await F.deleteDoc(r);if(id!=='_config')F.deleteDoc(F.doc(db,'depoimentos',id)).catch(()=>{})}}}};
-  A.onAuthStateChanged(auth,user=>{if(criando||user!==auth.currentUser)return;if(user)abrir(user);else{if(!eu&&$('#fe'))return;parar();if(aba==='concluir'||guardado('bv-email'))aba='entrar';formulario()}});
+  A.onAuthStateChanged(auth,user=>{try{document.getElementById('splash')?.classList.add('fim');}catch(e){}if(criando||user!==auth.currentUser)return;if(user)abrir(user);else{if(!eu&&$('#fe'))return;parar();if(aba==='concluir'||guardado('bv-email'))aba='entrar';formulario()}});
  }catch(e){tela_entrada('<p class="sub">Não foi possível conectar. Verifique a internet.</p><button class="b" data-e="recarregar">Tentar de novo</button>')}
 })();
 </script>
-<script>setTimeout(()=>{const x=document.getElementById('splash');if(!x)return;x.classList.add('fim');setTimeout(()=>x.remove(),700)},2200)</script>
+<script>setTimeout(()=>{const x=document.getElementById('splash');if(!x)return;x.classList.add('fim');setTimeout(()=>x.remove(),700)},1100)</script>
 
 <script>(function(){try{var b=JSON.parse(sessionStorage.getItem('servir:bridge')||'null');if(!b)return;var role=b.role==='master'?'admin':b.role==='leader'?'pastor':'voluntario';var tries=0;var iv=setInterval(function(){var e=document.getElementById('email'),n=document.getElementById('unome');if(e&&!e.value&&b.email)e.value=b.email;if(n&&!n.value&&b.name)n.value=b.name;var r=document.querySelector('input[name=papel][value="'+role+'"]');if(r)r.checked=true;if(e||++tries>30)clearInterval(iv);},300);}catch(err){}})();</script>
 </body>

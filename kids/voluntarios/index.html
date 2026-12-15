@@ -47,7 +47,7 @@ nav button{flex:1;background:none;border:0;display:grid;justify-items:center;gap
 .bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}.bar .bl{flex:0 0 128px;color:var(--mut);font-weight:700}.bar .bt{flex:1;background:var(--field);border-radius:10px;height:22px;overflow:hidden}.bar .bt i{display:block;height:100%;background:var(--grad);border-radius:10px}.bar b{flex:0 0 34px;text-align:right}
 .cols{display:flex;align-items:flex-end;gap:4px;height:150px;margin:10px 0 4px}.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}.col i{display:block;width:100%;background:var(--grad);border-radius:6px 6px 0 0}.col b{color:var(--ink);font-size:11px}
 :focus-visible{outline:3px solid #e83a00;outline-offset:2px}
-</style></head><body>
+</style><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="preconnect" href="https://firestore.googleapis.com"><link rel="preconnect" href="https://identitytoolkit.googleapis.com"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
 <symbol id="i-in" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="m16 11 2 2 4-4"/></symbol>
@@ -71,7 +71,7 @@ nav button{flex:1;background:none;border:0;display:grid;justify-items:center;gap
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 </defs></svg>
 <div id="bgimg"></div><header><img id="lg" alt="Amor e Fé Kids"><span>Ministério infantil</span><button class="ib" id="lo" data-a="sair" hidden style="grid-column:3;justify-self:end;font:800 13px Nunito,sans-serif;color:#6b1d0b">Sair</button></header><div id="dbstat" hidden></div><div id="modo" hidden style="padding:8px 18px 0;max-width:600px;margin:auto"></div>
-<main id="m"><p class="mut" style="text-align:center;padding:60px 0;font-weight:800">Carregando...</p></main><div id="sheet" hidden></div><div id="toast" hidden></div>
+<main id="m"><div style="min-height:60vh;display:grid;place-items:center;text-align:center;padding:40px 20px"><div><div style="width:64px;height:64px;margin:0 auto;border-radius:18px;background:linear-gradient(135deg,#ffc400,#ff7a00);color:#fff;font-weight:900;font-size:22px;display:grid;place-items:center">AF</div><h2 style="margin:12px 0 4px">Amor e Fé Kids</h2><p class="mut" style="font-weight:800">Carregando...</p></div></div></main><div id="sheet" hidden></div><div id="toast" hidden></div>
 <nav><button data-t="in"></button><button data-t="fam"></button><button data-t="sala"></button><button data-t="avisos"></button></nav>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -304,7 +304,7 @@ async function entrou(u){
  if(adm){unsub.push(rd('equipe','equipe','equipe'));unsub.push(rd('familias','familias','familias'));unsub.push(rd('checks','hist','historico',query(collection(db,'checks'),where('at','>=',Date.now()-400*864e5))))}
  render();
 }
-onAuthStateChanged(auth,u=>{
+setTimeout(()=>{if(!window.__aefkOk){try{if(typeof user==='undefined'||!user)render()}catch(e){}}},8000);onAuthStateChanged(auth,u=>{window.__aefkOk=1;
  if(reg)return;
  if(!u){parar();user=null;perfil=null;S.kids=[];S.checks=[];S.avisos=[];S.equipe=[];S.familias=[];S.hist=[];dbErr='';for(const k in bad)delete bad[k];stat();$('#lo').hidden=true;render();return}
  entrou(u)});
