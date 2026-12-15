@@ -66,14 +66,29 @@ const APP_LABEL = 'FollowUp (Boas-Vindas)';
 let bridge = null;
 try { bridge = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null'); } catch {}
 
+function ssoLog(m) { (window.__servirSsoLog ??= []).push(m); console.info("[servir-sso] " + m); }
+
 async function importarSessaoServir() {
   const tentar = async (tokens) => {
     if (!tokens?.access_token || !tokens?.refresh_token) return false;
-    const { data, error } = await supabase.auth.setSession({
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
-    });
-    return !error && !!data.session;
+    try {
+      const { data, error } = await supabase.auth.setSession({
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+      });
+      ssoLog('setSession: ' + (error ? error.message : data.session ? 'ok' : 'sem sessao'));
+      if (!error && data.session) return true;
+    } catch (e) {
+      ssoLog('setSession erro: ' + (e?.message ?? e));
+    }
+    try {
+      const { data, error } = await supabase.auth.refreshSession({ refresh_token: tokens.refresh_token });
+      ssoLog('refresh: ' + (error ? error.message : data.session ? 'ok' : 'sem sessao'));
+      return !error && !!data.session;
+    } catch (e) {
+      ssoLog('refresh erro: ' + (e?.message ?? e));
+      return false;
+    }
   };
   // 1) tokens entregues pelo botão do Servir (bridge)  2) sessão guardada  3) repetição curta
   try {
@@ -93,7 +108,8 @@ async function importarSessaoServir() {
   try {
     const { data } = await supabase.auth.getSession();
     if (!data.session && bridge?.email) {
-      await supabase.auth.signInAnonymously().catch(() => undefined);
+      const anon = await supabase.auth.signInAnonymously().catch((e) => { ssoLog('anonimo erro: ' + (e?.message ?? e)); return null; });
+      ssoLog('anonimo: ' + (anon?.data?.user ? 'ok' : 'sem sessao'));
     }
   } catch {}
 }
@@ -104,8 +120,11 @@ function mostrarAvisoSessao() {
   const up = location.pathname.includes('/voluntarios/') ? '../../' : '../';
   const div = document.createElement('div');
   div.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:99999;background:#171a2b;color:#fff;border-radius:14px;padding:14px 16px;font-family:system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.45);display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+  const logTxt = (window.__servirSsoLog || []).join(' · ');
   div.innerHTML =
-    '<span style="flex:1;min-width:220px;font-size:14px;line-height:1.45">Não consegui entrar automaticamente com a sua conta do Servir. Feche e entre pelo botão no Servir, ou tente de novo:</span>' +
+    '<span style="flex:1;min-width:220px;font-size:14px;line-height:1.45">Não consegui entrar automaticamente com a sua conta do Servir. Feche e entre pelo botão no Servir, ou tente de novo:' +
+    (logTxt ? '<br><small style="opacity:.75;font-size:11px;word-break:break-word">detalhes: ' + logTxt + '</small>' : '') +
+    '</span>' +
     '<button id="__servirRetry" style="background:linear-gradient(135deg,#ff7a18,#f43f5e);color:#fff;border:0;font-weight:700;padding:9px 16px;border-radius:99px;cursor:pointer">Tentar de novo</button>' +
     '<a href="' + up + '" style="color:#93c5fd;font-size:13px">Voltar ao Servir</a>';
   document.body.appendChild(div);
@@ -299,6 +318,11 @@ export function onAuthStateChanged(_auth, cb) {
       return;
     }
     liberado = true;
+    if (!u && bridge?.email) {
+      sessaoPronta.then(() => {
+        if (!AUTH.currentUser) mostrarAvisoSessao();
+      });
+    }
     cb(u);
   });
   const fn = () => data.subscription.unsubscribe();
