@@ -371,6 +371,10 @@ export function collection(_db, name) {
   return { __table: tableOf(name), __kind: 'collection' };
 }
 export function doc(_db, name, id) {
+  // Forma do Firestore: doc(collectionRef) gera um id novo naquela coleção.
+  if (name && typeof name === 'object' && name.__table) {
+    return { __table: name.__table, __id: id ?? crypto.randomUUID(), __kind: 'doc' };
+  }
   return { __table: tableOf(name), __id: id ?? crypto.randomUUID(), __kind: 'doc' };
 }
 export function query(col, ...constraints) {
