@@ -143,7 +143,7 @@ function vSala(){
  <div class="acts"><button class="btn2 wab" data-a="msgk" data-c="${c.id}">${ico('wa')}Mensagem</button><button class="btn2" data-a="lab" data-c="${c.id}">${ico('tag')}Etiqueta</button></div>${lab===c.id?label(c,k):''}
  <div class="out"><input id="cd${c.id}" inputmode="numeric" maxlength="4" placeholder="Código" aria-label="Código de retirada"><select id="gd${c.id}">${ok.length?ok.map(g=>`<option>${esc(g.nome)}</option>`).join(''):'<option value="">Sem responsável</option>'}</select><button class="btn sm" data-a="out" data-c="${c.id}">Liberar</button></div>`:'')+`</div>`}).join('')).join('')}
 
-const loginHtml=()=>`<div style="text-align:center;padding:22px 4px"><h2>${adminMode?'Área do administrador':'Área dos voluntários'}</h2><p class="mut">${mode==='in'?'Entre com seu e-mail e senha.':'Primeiro acesso: crie seu cadastro com o PIN que a coordenação passou.'}</p><div class="seg"><button class="${mode==='in'?'on':''}" data-a="modo" data-id="in">Entrar</button><button class="${mode==='up'?'on':''}" data-a="modo" data-id="up">Primeiro acesso</button></div><div class="fm" style="text-align:left">${mode==='up'?'<label>Seu nome<input id="n" autocomplete="name"></label>':''}<label>E-mail<input id="u" type="email" inputmode="email" autocomplete="username email" autocapitalize="none"></label><label>Senha${mode==='up'?' (mínimo 6 caracteres)':''}<input id="p" type="password" autocomplete="${mode==='in'?'current-password':'new-password'}"></label>${mode==='up'?'<label>Repita a senha<input id="p2" type="password" autocomplete="new-password"></label><label>PIN<input id="pin" type="password" autocomplete="off"></label>':''}<label class="sel" style="margin:0"><input id="keep" type="checkbox" checked><span class="grow">Manter conectado neste celular</span></label><button class="btn w" data-a="${mode==='in'?'entrar':'registrar'}">${mode==='in'?'Entrar':'Criar cadastro'}</button></div>${mode==='in'?'<button class="btn2" style="margin-top:14px" data-a="esqueci">Esqueci minha senha</button>':''}<div><a class="btn2" style="margin-top:14px" href="../index.html">Voltar ao início</a></div></div>`;
+
 const dataDe=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const mesDe=ms=>dataDe(ms).slice(0,7);
 const DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'],MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -153,7 +153,7 @@ const cultoDe=ms=>DIAS[new Date(ms).getDay()];
 const nomeCk=c=>c.nome||kid(c.kid).nome;
 const hm2=ms=>new Date(ms).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const bar=(l,n,max)=>`<div class="bar"><span class="bl">${esc(l)}</span><span class="bt"><i style="width:${max?Math.round(n/max*100):0}%"></i></span><b>${n}</b></div>`;
-const pessoa=(p,tipo)=>`<div class="card"><div class="row"><span class="av">${esc((p.nome||'?').trim().charAt(0).toUpperCase()||'?')}</span><span class="grow"><b>${esc(p.nome||'(sem nome)')}</b><small>${esc(p.email||'')}</small>${tipo==='eq'?`<span class="chip ${p.papel==='admin'?'':'ok'}">${p.papel==='admin'?'Administrador':'Voluntário'}</span>`:`<small>${S.kids.filter(k=>k.pai===p.id).length} filho(s) cadastrado(s)</small>`}</span></div><div class="acts"><button class="btn2" data-a="reset" data-e="${esc(p.email||'')}">Reenviar senha</button>${tipo==='eq'&&p.id===user.uid?'':`<button class="btn2" style="color:var(--warn)" data-a="delp" data-tipo="${tipo}" data-id="${p.id}">Excluir</button>`}</div></div>`;
+const pessoa=(p,tipo)=>`<div class="card"><div class="row"><span class="av">${esc((p.nome||'?').trim().charAt(0).toUpperCase()||'?')}</span><span class="grow"><b>${esc(p.nome||'(sem nome)')}</b><small>${esc(p.email||'')}</small>${tipo==='eq'?`<span class="chip ${p.papel==='admin'?'':'ok'}">${p.papel==='admin'?'Administrador':'Voluntário'}</span>`:`<small>${S.kids.filter(k=>k.pai===p.id).length} filho(s) cadastrado(s)</small>`}</span></div><div class="acts">${tipo==='eq'&&p.id===user.uid?'':`<button class="btn2" style="color:var(--warn)" data-a="delp" data-tipo="${tipo}" data-id="${p.id}">Excluir</button>`}</div></div>`;
 const lista=(arr,tipo,vazio,ic)=>arr.length?[...arr].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'')).map(p=>pessoa(p,tipo)).join(''):`<div class="empty">${ico(ic)}<p>${vazio}</p></div>`;
 const vEq=()=>`<h2>Equipe</h2><p class="mut" style="margin:0">Voluntários e administradores cadastrados.</p>`+lista(S.equipe,'eq','Nenhum voluntário cadastrado.','in');
 const vFa=()=>`<h2>Famílias</h2><p class="mut" style="margin:0">Responsáveis cadastrados no app. Quem ainda não aparece entra na lista no próximo acesso.</p>`+lista(S.familias,'fa','Nenhuma família cadastrada.','fam');
@@ -175,7 +175,7 @@ function render(){
  dirty=false;$('#toast').textContent=msg;$('#toast').hidden=!msg;
  const adm=!!(user&&perfil&&perfil.papel==='admin');$('#modo').hidden=!adm;
  if(adm)$('#modo').innerHTML=`<div class="seg" style="margin:0"><button class="${modoAdm?'':'on'}" data-a="modoadm" data-id="op">Operação</button><button class="${modoAdm?'on':''}" data-a="modoadm" data-id="adm">Administração</button></div>`;
- if(!user){$('nav').hidden=true;$('#m').innerHTML=loginHtml();return}
+ if(!user){$('nav').hidden=true;if(!sessionStorage.getItem('servir:bridge')){location.replace('../../');return}$('#m').innerHTML='<div style="padding:40px 20px;text-align:center"><p class="mut">Entrando pelo Servir…</p></div>';return}
  $('nav').hidden=false;const T=adm&&modoAdm?TAB_AD:TAB_OP,vs={in:vIn,fam:vFam,sala:vSala,avisos:vAvisos,eq:vEq,fa:vFa,rel:vRel,gr:vGr};
  if(!T.some(x=>x[0]===tab))tab=T[0][0];
  $('#m').innerHTML=vs[tab]();
@@ -278,7 +278,7 @@ async function entrou(u){
  let pf=null;
  try{const s=await getDoc(doc(db,'equipe',u.uid));if(s.exists())pf=s.data()}
  catch(e){console.error(e);parar();user=null;perfil=null;render();say('Sem conexão com o banco de dados. Tente abrir de novo.');return}
- if(!pf){await signOut(auth);say('Este e-mail não tem cadastro de voluntário. Use "Primeiro acesso" com o PIN.');return}
+ if(!pf){await signOut(auth);say('Este e-mail não tem cadastro de voluntário no Kids.');return}
  if(adminMode&&pf.papel!=='admin'){await signOut(auth);say('Este acesso não é de administrador. Use a opção Voluntários.');return}
  parar();perfil={...pf,id:u.uid};user=u;localStorage.setItem('aefk_area','voluntarios');$('#lo').hidden=false;
  const adm=pf.papel==='admin';modoAdm=adm&&(adminMode||localStorage.getItem('aefk_modo')!=='op');if(adm&&adminMode)localStorage.setItem('aefk_modo','adm');tab=modoAdm?'eq':'in';
