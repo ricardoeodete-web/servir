@@ -12,6 +12,47 @@ const PIN_RPC = 'validar_pin_kids';
 const PIN_TABLE = 'kids_equipe';
 const PROOF_TABLE = null;
 
+
+// Planta a sessão do Servir no armazenamento do cliente Supabase ANTES de
+// criá-lo (mesmo projeto): assim o cliente já nasce logado, sem depender
+// de setSession. Fontes: tokens do clique (bridge) ou sessão guardada.
+function semearSessaoSupabase() {
+  try {
+    let tokens = null;
+    let user = null;
+    try {
+      const b = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null');
+      if (b?.tokens) {
+        tokens = b.tokens;
+        user = { id: b.userId, email: b.email };
+      }
+    } catch {}
+    if (!tokens) {
+      const raw = localStorage.getItem('servir-supabase-session');
+      if (raw) {
+        const s = JSON.parse(raw);
+        tokens = s;
+        user = s?.user;
+      }
+    }
+    if (!tokens?.access_token || !tokens?.refresh_token) return;
+    const ref = new URL(SUPABASE_URL).hostname.split('.')[0];
+    localStorage.setItem(
+      'sb-' + ref + '-auth-token',
+      JSON.stringify({
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        token_type: 'bearer',
+        expires_at: tokens.expires_at ?? Math.floor(Date.now() / 1000) + 3600,
+        user: user && user.id ? { id: user.id, email: user.email, aud: 'authenticated', role: 'authenticated' } : undefined,
+      }),
+    );
+    console.info('[servir-sso] sessao plantada para o cliente Supabase');
+  } catch (e) {
+    console.info('[servir-sso] falha ao plantar sessao:', e && e.message ? e.message : e);
+  }
+}
+semearSessaoSupabase();
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 /* Login único com o Servir: importa a sessão do Servir (mesmo Supabase) e
