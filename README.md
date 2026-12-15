@@ -1,6 +1,7 @@
-# Servir — Escalas de Voluntários
+# SERVIR — Gestão de Voluntários
 
-Clone funcional de um app de gestão de voluntários para igrejas, com marca e conteúdo demo originais. O foco é o ciclo completo de escalas + um módulo de **Música** com repertório, cifras, transposição e projeção.
+Um app de gestão de voluntários para igrejas, com marca e conteúdo demo originais. O foco é o ciclo completo de escalas + um módulo de **Música** com repertório, cifras, transposição e projeção. Incluso Gestão do Kids. Gestão de Visitantes.
+Tudo em um só lugar
 
 ## Como rodar
 
