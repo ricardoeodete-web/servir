@@ -13,6 +13,69 @@ const PIN_TABLE = null;
 const PROOF_TABLE = 'followup_provas';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* Login único com o Servir: importa a sessão do Servir (mesmo Supabase) e
+   resolve o perfil deste app pelo e-mail/papel do Servir — sem pedir
+   cadastro/senha de novo. Se não houver sessão do Servir, o login normal
+   do app continua como antes. */
+const PROFILE_TABLE = 'followup_usuarios';
+let bridge = null;
+try { bridge = JSON.parse(sessionStorage.getItem('servir:bridge') || 'null'); } catch {}
+
+async function importarSessaoServir() {
+  try {
+    const raw = localStorage.getItem('servir-supabase-session');
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s?.access_token && s?.refresh_token) {
+      await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
+    }
+  } catch {}
+}
+const sessaoPronta = importarSessaoServir();
+
+function papelDoBridge() {
+  const role = bridge?.role;
+  if (!role) return null;
+  if (PREFIX === 'kids_') return role === 'volunteer' ? 'voluntario' : 'admin';
+  return role === 'master' ? 'admin' : role === 'leader' ? 'pastor' : 'voluntario';
+}
+
+async function resolverPerfil(ref) {
+  const papelBridge = papelDoBridge();
+  const rank = { voluntario: 0, pastor: 1, admin: 2 };
+  const comPapel = (row) => {
+    if (!row) return null;
+    const data = { ...row.data };
+    if (papelBridge && (rank[papelBridge] ?? 0) > (rank[data.papel] ?? 0)) data.papel = papelBridge;
+    return { id: row.id, data };
+  };
+  const { data: byId } = await supabase.from(ref.__table).select('id,data').eq('id', ref.__id).maybeSingle();
+  if (byId) return comPapel(byId);
+  const email = bridge?.email || AUTH.currentUser?.email || null;
+  if (email) {
+    const { data: byEmail } = await supabase
+      .from(ref.__table)
+      .select('id,data')
+      .eq('data->>email', email)
+      .maybeSingle();
+    if (byEmail) return comPapel(byEmail);
+  }
+  if (bridge && (bridge.email || email)) {
+    const data = {
+      nome: bridge.name || 'Voluntário',
+      email: bridge.email || email,
+      papel: papelBridge || 'voluntario',
+      criadoEm: Date.now(),
+    };
+    const { error } = await supabase
+      .from(ref.__table)
+      .upsert({ id: ref.__id, data, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (!error) return { id: ref.__id, data };
+  }
+  return null;
+}
+
 const tableOf = (name) => (name.startsWith(PREFIX) ? name : PREFIX + name);
 
 /* ------------------------------ Auth ------------------------------ */
@@ -95,8 +158,17 @@ export async function updateProfile(_user, profile) {
   }
 }
 export function onAuthStateChanged(_auth, cb) {
+  let liberado = false;
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-    cb(setCurrent(session?.user ?? null));
+    const u = setCurrent(session?.user ?? null);
+    if (!liberado && !u) {
+      sessaoPronta.then(() => {
+        if (!liberado) { liberado = true; cb(setCurrent(AUTH.currentUser ? { ...AUTH.currentUser } : null)); }
+      });
+      return;
+    }
+    liberado = true;
+    cb(u);
   });
   const fn = () => data.subscription.unsubscribe();
   fn.unsubscribe = fn;
@@ -160,6 +232,7 @@ async function upsertRow(ref, data) {
 }
 
 export async function getDoc(ref) {
+  if (ref.__table === PROFILE_TABLE) return snapOf(await resolverPerfil(ref));
   const { data, error } = await supabase.from(ref.__table).select('id,data').eq('id', ref.__id).maybeSingle();
   if (error) throw error;
   return snapOf(data);
@@ -220,6 +293,10 @@ function applyFilters(qb, filters) {
 
 async function fetchRows(target) {
   let qb = supabase.from(target.__table).select('id,data');
+  if (target.__kind === 'doc' && target.__table === PROFILE_TABLE) {
+    const row = await resolverPerfil(target);
+    return row ? [row] : [];
+  }
   if (target.__kind === 'doc') qb = qb.eq('id', target.__id);
   else qb = applyFilters(qb, target.__filters);
   const { data, error } = await qb;
