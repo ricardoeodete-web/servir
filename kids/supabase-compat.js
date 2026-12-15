@@ -168,49 +168,85 @@ function mostrarBloqueio() {
   div.innerHTML =
     '<div style="max-width:420px;text-align:center;color:#fff1e8">' +
     '<h2 style="margin:0 0 8px">Acesso restrito</h2>' +
-    '<p style="margin:0 0 18px;line-height:1.5">Só pode entrar no ' + APP_LABEL + ' quem está cadastrado no departamento ' + DEPT_LABEL + ' no Servir (ou é líder/administrador). Fale com a liderança para ser incluído.</p>' +
+    '<p style="margin:0 0 18px;line-height:1.5">Só pode entrar no ' + APP_LABEL + ' quem está cadastrado no departamento ' + DEPT_LABEL + ' no Servir (líder deste departamento ou administrador). Fale com a liderança para ser incluído.</p>' +
     '<a href="' + up + '" style="display:inline-block;background:linear-gradient(135deg,#ff7a18,#f43f5e);color:#fff;font-weight:700;text-decoration:none;padding:11px 22px;border-radius:99px">Voltar ao Servir</a></div>';
   document.body.appendChild(div);
 }
 
+let __liderAqui = null;
 async function acessoLiberado() {
   const role = bridge?.role;
-  if (role === 'master' || role === 'leader') return true;
-  let names = Array.isArray(bridge?.departmentNames) ? bridge.departmentNames : null;
-  if (!names) {
+  if (role === 'master') return true;
+  const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const casa = (names) => (names ?? []).some((n) => norm(n).includes(DEPT_KEY));
+  const euLidero = async () => {
     try {
-      const uid = AUTH.currentUser?.uid;
-      let volId = bridge?.volunteerId;
-      if (!volId && uid) {
-        const { data: prof } = await supabase
-          .from('profiles')
-          .select('volunteer_id,role')
-          .eq('id', uid)
-          .maybeSingle();
-        if (prof?.role === 'master' || prof?.role === 'leader') return true;
-        volId = prof?.volunteer_id;
-        if (prof && !volId) return false; // conta do Servir sem vínculo: nenhum departamento
-      }
-      if (!volId) return true; // conta legada migrada (sem perfil no Servir): não restringe
-      const { data: vol } = await supabase.from('volunteers').select('data').eq('id', volId).maybeSingle();
-      const deptIds = vol?.data?.departmentIds ?? [];
-      if (!deptIds.length) return false;
-      const { data: deps } = await supabase.from('departments').select('data').in('id', deptIds);
-      names = (deps ?? []).map((r) => r.data?.name ?? '');
+      const eu = [bridge?.volunteerId, bridge?.userId, AUTH.currentUser?.uid].filter(Boolean);
+      const { data: deps, error } = await supabase.from('departments').select('data');
+      if (error || !deps) return false;
+      return deps.some(
+        (r) => norm(r.data?.name).includes(DEPT_KEY) && (r.data?.leaderIds || []).some((id) => eu.includes(id)),
+      );
     } catch {
+      return false;
+    }
+  };
+  const confereLider = async () => {
+    __liderAqui = await euLidero();
+    return __liderAqui;
+  };
+  // Ponte do Servir: os departamentos da ponte incluem os que a pessoa lidera.
+  const ponteNames = Array.isArray(bridge?.departmentNames) ? bridge.departmentNames : null;
+  if (ponteNames && ponteNames.length) {
+    if (role === 'leader') {
+      const lider = await confereLider();
+      return casa(ponteNames) || lider;
+    }
+    return casa(ponteNames);
+  }
+  try {
+    const uid = AUTH.currentUser?.uid;
+    let volId = bridge?.volunteerId;
+    let papelServir = role;
+    if (!volId && uid) {
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('volunteer_id,role')
+        .eq('id', uid)
+        .maybeSingle();
+      if (prof?.role === 'master' || role === 'master') return true;
+      papelServir = papelServir || prof?.role;
+      volId = prof?.volunteer_id;
+      if (prof && !volId && papelServir !== 'leader') return false; // conta do Servir sem vínculo
+    }
+    if (!volId) {
+      // Conta legada migrada (sem perfil no Servir): não restringe — exceto se for líder.
+      if (papelServir === 'leader') return confereLider();
       return true;
     }
+    const { data: vol } = await supabase.from('volunteers').select('data').eq('id', volId).maybeSingle();
+    const deptIds = vol?.data?.departmentIds ?? [];
+    if (!deptIds.length) {
+      return papelServir === 'leader' ? confereLider() : false;
+    }
+    const { data: deps } = await supabase.from('departments').select('data').in('id', deptIds);
+    if (casa((deps ?? []).map((r) => r.data?.name ?? ''))) {
+      if (papelServir === 'leader') await confereLider();
+      return true;
+    }
+    return papelServir === 'leader' ? confereLider() : false;
+  } catch {
+    return true;
   }
-  const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return (names ?? []).some((n) => norm(n).includes(DEPT_KEY));
 }
 
-async function resolverPerfil(ref) {
+async function resolverPerfilInterno(ref) {
   if (!(await acessoLiberado())) {
     mostrarBloqueio();
     return null;
   }
-  const papelBridge = papelDoBridge();
+  const papelBridge =
+    bridge?.role === 'leader' && __liderAqui === false ? 'voluntario' : papelDoBridge();
   const rank = { voluntario: 0, pastor: 1, admin: 2 };
   const comPapel = (row) => {
     if (!row) return null;
@@ -222,12 +258,12 @@ async function resolverPerfil(ref) {
   if (byId) return comPapel(byId);
   const email = bridge?.email || AUTH.currentUser?.email || null;
   if (email) {
-    const { data: byEmail } = await supabase
+    const { data: porEmail } = await supabase
       .from(ref.__table)
       .select('id,data')
       .eq('data->>email', email)
-      .maybeSingle();
-    if (byEmail) return comPapel(byEmail);
+      .limit(1);
+    if (porEmail?.length) return comPapel(porEmail[0]);
   }
   if (bridge && (bridge.email || email)) {
     const data = {
@@ -242,6 +278,13 @@ async function resolverPerfil(ref) {
     if (!error) return { id: bridge?.userId || ref.__id, data };
   }
   return null;
+}
+
+let __perfilLock = Promise.resolve();
+function resolverPerfil(ref) {
+  const p = __perfilLock.then(() => resolverPerfilInterno(ref));
+  __perfilLock = p.catch(() => undefined);
+  return p;
 }
 
 const tableOf = (name) => (name.startsWith(PREFIX) ? name : PREFIX + name);
@@ -445,6 +488,18 @@ export async function getDoc(ref) {
 
 export async function setDoc(ref, data) {
   let payload = data;
+  if (ref.__table === PROFILE_TABLE && data && typeof data === 'object' && data.email) {
+    try {
+      const { data: existentes } = await supabase
+        .from(ref.__table)
+        .select('id')
+        .eq('data->>email', data.email)
+        .limit(1);
+      if (existentes?.length && existentes[0].id !== ref.__id) {
+        ref = { ...ref, __id: existentes[0].id };
+      }
+    } catch {}
+  }
   if (PIN_TABLE && ref.__table === PIN_TABLE && data && typeof data === 'object' && 'pin' in data) {
     const ok = await rpcPin(data.pin, data.papel);
     if (!ok) throw permDenied();
@@ -468,9 +523,10 @@ export async function updateDoc(ref, patch) {
     throw e;
   }
   const merged = { ...current.data(), ...resolveSentinels(patch) };
+  const docId = ref.__table === PROFILE_TABLE ? current.id || ref.__id : ref.__id;
   const { error } = await supabase
     .from(ref.__table)
-    .upsert({ id: ref.__id, data: merged, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    .upsert({ id: docId, data: merged, updated_at: new Date().toISOString() }, { onConflict: 'id' });
   if (error) throw error;
 }
 
@@ -506,7 +562,19 @@ async function fetchRows(target) {
   else qb = applyFilters(qb, target.__filters);
   const { data, error } = await qb;
   if (error) throw error;
-  return data ?? [];
+  const rows = data ?? [];
+  if (target.__kind !== 'doc' && target.__table === PROFILE_TABLE) {
+    // Uma linha por e-mail na Equipe (sem duplicados de criação simultânea).
+    const vistos = new Set();
+    return rows.filter((r) => {
+      const e = String(r.data?.email || '').trim().toLowerCase();
+      if (!e) return true;
+      if (vistos.has(e)) return false;
+      vistos.add(e);
+      return true;
+    });
+  }
+  return rows;
 }
 
 export async function getDocs(target) {
