@@ -499,7 +499,14 @@ export async function getDocs(target) {
   };
 }
 
-export function onSnapshot(target, onNext, onError) {
+export function onSnapshot(target, onNextOrOptions, onNextOrError, maybeError) {
+  // Forma do Firestore: onSnapshot(alvo, opcoes, callback, erro) — aceita as duas.
+  let onNext = onNextOrOptions;
+  let onError = onNextOrError;
+  if (onNextOrOptions && typeof onNextOrOptions === 'object') {
+    onNext = onNextOrError;
+    onError = maybeError;
+  }
   let alive = true;
   const emit = async () => {
     try {
@@ -519,6 +526,7 @@ export function onSnapshot(target, onNext, onError) {
     }
   };
   emit();
+  const poll = setInterval(() => { emit(); }, 20000); // reserva se o realtime falhar
   const channel = supabase
     .channel(`compat-${target.__table}-${Math.random().toString(36).slice(2, 9)}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: target.__table }, () => {
@@ -527,6 +535,7 @@ export function onSnapshot(target, onNext, onError) {
     .subscribe();
   const fn = () => {
     alive = false;
+    clearInterval(poll);
     supabase.removeChannel(channel).catch(() => undefined);
   };
   fn.unsubscribe = fn;
