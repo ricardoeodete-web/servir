@@ -564,7 +564,7 @@ function tela_entrada(html){
 }
 const escolhaPapel=()=>`<fieldset><legend>Entrar na equipe como</legend><div class="chips">${Object.entries(NOME_PAPEL).map(([k,n])=>`<label><input type="radio" name="papel" value="${k}" ${k==='voluntario'?'checked':''}><span>${n}</span></label>`).join('')}</div></fieldset><label id="cpin" hidden>PIN recebido<input id="pin" type="password" inputmode="numeric" maxlength="20" autocomplete="off"></label>`;
 function formulario(msg=''){
- if(!sessionStorage.getItem('servir:bridge')){location.replace('../');return}
+ if(!sessionStorage.getItem('servir:bridge')){clearTimeout(window.__fuRedir);window.__fuRedir=setTimeout(()=>{if(!sessionStorage.getItem('servir:bridge')&&(!document.querySelector('.app')||document.querySelector('.app').hidden))location.replace('../')},2500);tela_entrada('<p class="sub">Conectando…</p>');return}
  tela_entrada('<p class="sub">Entrando pelo Servir…</p>');
 }
 const traduz=e=>({'auth/email-already-in-use':'Este e-mail já tem conta. Toque em "Já tenho conta".','auth/invalid-email':'Escreva um e-mail válido.','auth/weak-password':'A senha precisa de pelo menos 6 caracteres.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/missing-password':'Escreva a senha.','auth/network-request-failed':'Sem internet. Tente de novo.','auth/too-many-requests':'Muitas tentativas. Aguarde alguns minutos.','auth/operation-not-allowed':'Ative o método E-mail/senha no Firebase.'}[e.code]||'Não foi possível concluir. Verifique a internet e a configuração do Firebase.');
@@ -702,7 +702,7 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atualizar()},60000);
 (async()=>{
  try{
-  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=12'),import('./supabase-compat.js?v=12'),import('./supabase-compat.js?v=12')]);
+  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=13'),import('./supabase-compat.js?v=13'),import('./supabase-compat.js?v=13')]);
   const app=App.initializeApp(CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   fb={auth,db,A,F};
   col={doc:id=>{const r=id==='_config'?F.doc(db,'config','geral'):F.doc(db,'visitantes',id);

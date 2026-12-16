@@ -106,19 +106,17 @@ async function importarSessaoServir() {
       return false;
     }
   };
-  // 1) tokens entregues pelo botão do Servir (bridge)  2) sessão guardada  3) repetição curta
-  try {
-    if (await tentar(bridge?.tokens)) return;
-  } catch {}
-  try {
-    const raw = localStorage.getItem('servir-supabase-session');
-    if (raw && (await tentar(JSON.parse(raw)))) return;
-  } catch {}
-  await new Promise((r) => setTimeout(r, 900));
-  try {
-    const raw2 = localStorage.getItem('servir-supabase-session');
-    if (raw2 && (await tentar(JSON.parse(raw2)))) return;
-  } catch {}
+  // 1) tokens da ponte  2) sessão guardada no aparelho — com repetições em caso de falha de rede
+  for (const espera of [0, 1200, 2500]) {
+    if (espera) await new Promise((r) => setTimeout(r, espera));
+    try {
+      if (await tentar(bridge?.tokens)) return;
+    } catch {}
+    try {
+      const raw = localStorage.getItem('servir-supabase-session');
+      if (raw && (await tentar(JSON.parse(raw)))) return;
+    } catch {}
+  }
   // Sem sessão válida: entra como anônimo (mesmo banco) para não pedir
   // cadastro/senha de novo — o perfil é resolvido pelo e-mail/bridge.
   try {
