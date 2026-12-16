@@ -557,6 +557,7 @@ const guardado=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
 const guardar=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 function lembrarAcesso(email,senha,lembrar){guardar('bv-email',email);guardar('bv-lembrar',lembrar?'sim':'nao');guardar('bv-senha',lembrar?senha:'')}
 let criando=false,aba=guardado('bv-email')?'entrar':'criar';
+let abrindoUid='';
 
 function tela_entrada(html){
  $('.app').hidden=true;const e=$('#entrada');e.hidden=false;
@@ -601,11 +602,12 @@ async function enviarEntrada(){
 }
 
 function parar(){ouvintes.forEach(f=>f());ouvintes=[];V=[];equipe=[];eu=null;falha='';flash='';filtro='';busca='';tipos=[];eqBusca='';eqPapel='';eqAberto=null;modelo=PADRAO;$('#tela').innerHTML=''}
-// redesenha sem apagar o que a pessoa está digitando
+// redesenha sem apagar o que a pessoa está digitando (junta redesenhos rápidos numa só)
+let atuT=null;
 function atualizar(){
  const f=document.activeElement;
  if(tela==='cadastro'||(f&&f.closest('#tela')&&/INPUT|TEXTAREA/.test(f.tagName)))return;
- desenhar();
+ clearTimeout(atuT);atuT=setTimeout(()=>desenhar(),120);
 }
 const semAcesso=()=>{falha='Não foi possível carregar os dados. Verifique a conexão.';avisos()};
 // Líder/admin: cria o relato de visitantes antigos que ainda não estão no mural
@@ -619,6 +621,7 @@ function preencherMural(){
  });
 }
 function abrir(user){
+ if(abrindoUid===user.uid)return;abrindoUid=user.uid;
  const{db,F}=fb;parar();tela_entrada('<p class="sub">Abrindo…</p>');
  let papelAtual=null,dados=[];
  const soltar=()=>{dados.forEach(f=>f());dados=[]};
@@ -693,7 +696,7 @@ document.addEventListener('change',e=>{if(e.target.name==='papel')$('#cpin').hid
 document.addEventListener('click',async e=>{
  if(e.target.closest('#sair'))return fb.A.signOut(fb.auth).then(()=>location.replace('../'));
  const b=e.target.closest('[data-e]');if(!b)return;const a=b.dataset.e;
- if(a==='sair')return fb.A.signOut(fb.auth).then(()=>location.replace('../'));
+ if(a==='sair'){abrindoUid='';return fb.A.signOut(fb.auth).then(()=>location.replace('../'));}
  if(a==='recarregar')return location.reload();
  if(a==='senha'){const m=$('#email').value.trim();if(!m)return $('#eerro').textContent='Escreva o e-mail e toque de novo.';
   try{await fb.A.sendPasswordResetEmail(fb.auth,m);$('#eerro').textContent='Se houver conta com este e-mail, você receberá um link.'}catch(x){$('#eerro').textContent=traduz(x)}return}
@@ -702,7 +705,7 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atualizar()},60000);
 (async()=>{
  try{
-  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=13'),import('./supabase-compat.js?v=13'),import('./supabase-compat.js?v=13')]);
+  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=14'),import('./supabase-compat.js?v=14'),import('./supabase-compat.js?v=14')]);
   const app=App.initializeApp(CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   fb={auth,db,A,F};
   col={doc:id=>{const r=id==='_config'?F.doc(db,'config','geral'):F.doc(db,'visitantes',id);
@@ -713,7 +716,7 @@ setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atuali
       F.setDoc(F.doc(db,'depoimentos',id),{texto:d.experiencia.trim().slice(0,500),tipo:d.tipo||'',criado:d.criado,por:auth.currentUser.uid}).catch(()=>{});
     },
     delete:async()=>{await F.deleteDoc(r);if(id!=='_config')F.deleteDoc(F.doc(db,'depoimentos',id)).catch(()=>{})}}}};
-  A.onAuthStateChanged(auth,user=>{try{document.getElementById('splash')?.classList.add('fim');}catch(e){}if(criando||user!==auth.currentUser)return;if(user)abrir(user);else{if(!eu&&$('#fe'))return;parar();if(aba==='concluir'||guardado('bv-email'))aba='entrar';formulario()}});
+  A.onAuthStateChanged(auth,user=>{try{document.getElementById('splash')?.classList.add('fim');}catch(e){}if(criando||user!==auth.currentUser)return;if(user)abrir(user);else{abrindoUid='';if(!eu&&$('#fe'))return;parar();if(aba==='concluir'||guardado('bv-email'))aba='entrar';formulario()}});
  }catch(e){tela_entrada('<p class="sub">Não foi possível conectar. Verifique a internet.</p><button class="b" data-e="recarregar">Tentar de novo</button>')}
 })();
 </script>

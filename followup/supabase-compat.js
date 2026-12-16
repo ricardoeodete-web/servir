@@ -368,7 +368,11 @@ export function onAuthStateChanged(_auth, cb) {
   if (bridge?.email && !encerradoPeloApp) {
     setCurrent({ uid: bridge.userId, email: bridge.email });
   }
+  let ultimoEmit = null;
   const emit = (val) => {
+    const chave = val ? `${val.uid}|${val.email || ''}` : '';
+    if (chave === ultimoEmit) return;
+    ultimoEmit = chave;
     if (val) document.getElementById('__servirAviso')?.remove();
     cb(val);
   };
