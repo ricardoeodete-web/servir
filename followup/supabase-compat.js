@@ -263,32 +263,34 @@ async function resolverPerfilInterno(ref) {
     if (papelBridge && (rank[papelBridge] ?? 0) > (rank[data.papel] ?? 0)) data.papel = papelBridge;
     return { id: row.id, data };
   };
-  const { data: byId } = await supabase.from(ref.__table).select('id,data').eq('id', ref.__id).maybeSingle();
-  if (byId) return comPapel(byId);
-  const email = bridge?.email || AUTH.currentUser?.email || null;
-  if (email) {
-    const { data: porEmail } = await supabase
-      .from(ref.__table)
-      .select('id,data')
-      .eq('data->>email', email)
-      .limit(1);
-    if (porEmail?.length) return comPapel(porEmail[0]);
-  }
-  if (bridge && (bridge.email || email)) {
-    const data = {
-      nome: bridge.name || 'Voluntário',
-      email: bridge.email || email,
-      papel: papelBridge || 'voluntario',
-      criadoEm: Date.now(),
-    };
-    const { error } = await supabase
-      .from(ref.__table)
-      .upsert({ id: bridge?.userId || ref.__id, data, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-    if (!error) return { id: bridge?.userId || ref.__id, data };
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    const { data: byId } = await supabase.from(ref.__table).select('id,data').eq('id', ref.__id).maybeSingle();
+    if (byId) return comPapel(byId);
+    const email = bridge?.email || AUTH.currentUser?.email || null;
+    if (email) {
+      const { data: porEmail } = await supabase
+        .from(ref.__table)
+        .select('id,data')
+        .eq('data->>email', email)
+        .limit(1);
+      if (porEmail?.length) return comPapel(porEmail[0]);
+    }
+    if (bridge && (bridge.email || email)) {
+      const data = {
+        nome: bridge.name || 'Voluntário',
+        email: bridge.email || email,
+        papel: papelBridge || 'voluntario',
+        criadoEm: Date.now(),
+      };
+      const { error } = await supabase
+        .from(ref.__table)
+        .upsert({ id: bridge?.userId || ref.__id, data, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+      if (!error) return { id: bridge?.userId || ref.__id, data };
+    }
+    if (tentativa < 2) await new Promise((r) => setTimeout(r, 700 * (tentativa + 1)));
   }
   return null;
 }
-
 let __perfilLock = Promise.resolve();
 function resolverPerfil(ref) {
   const p = __perfilLock.then(() => resolverPerfilInterno(ref));
