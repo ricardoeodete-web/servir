@@ -709,7 +709,7 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atualizar()},60000);
 (async()=>{
  try{
-  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=16'),import('./supabase-compat.js?v=16'),import('./supabase-compat.js?v=16')]);
+  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=17'),import('./supabase-compat.js?v=17'),import('./supabase-compat.js?v=17')]);
   const app=App.initializeApp(CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   fb={auth,db,A,F};
   col={doc:id=>{const r=id==='_config'?F.doc(db,'config','geral'):F.doc(db,'visitantes',id);

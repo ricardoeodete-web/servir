@@ -16,6 +16,9 @@ const PROOF_TABLE = null;
 // Planta a sessão do Servir no armazenamento do cliente Supabase ANTES de
 // criá-lo (mesmo projeto): assim o cliente já nasce logado, sem depender
 // de setSession. Fontes: tokens do clique (bridge) ou sessão guardada.
+function jwtValido(t) {
+  return typeof t === 'string' && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/.test(t);
+}
 function semearSessaoSupabase() {
   try {
     let tokens = null;
@@ -36,6 +39,11 @@ function semearSessaoSupabase() {
       }
     }
     if (!tokens?.access_token || !tokens?.refresh_token) return;
+    // Token malformado plantado trava as consultas do cliente (refresh eterno): nunca semear lixo.
+    if (!jwtValido(tokens.access_token) || !jwtValido(tokens.refresh_token)) {
+      console.info('[servir-sso] tokens invalidos ignorados ao plantar sessao');
+      return;
+    }
     const ref = new URL(SUPABASE_URL).hostname.split('.')[0];
     localStorage.setItem(
       'sb-' + ref + '-auth-token',
@@ -87,6 +95,7 @@ function ssoLog(m) { (window.__servirSsoLog ??= []).push(m); console.info("[serv
 async function importarSessaoServir() {
   const tentar = async (tokens) => {
     if (!tokens?.access_token || !tokens?.refresh_token) return false;
+    if (!jwtValido(tokens.access_token) || !jwtValido(tokens.refresh_token)) return false;
     try {
       const { data, error } = await supabase.auth.setSession({
         access_token: tokens.access_token,
@@ -117,6 +126,10 @@ async function importarSessaoServir() {
       if (raw && (await tentar(JSON.parse(raw)))) return;
     } catch {}
   }
+  // Importação falhou: remove a semente para o próximo carregamento nascer limpo.
+  try {
+    localStorage.removeItem('sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token');
+  } catch {}
   // Sem sessão válida: entra como anônimo (mesmo banco) para não pedir
   // cadastro/senha de novo — o perfil é resolvido pelo e-mail/bridge.
   try {
