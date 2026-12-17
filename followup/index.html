@@ -646,7 +646,7 @@ function abrir(user){
    dados.push(F.onSnapshot(F.doc(db,'config','geral'),d=>{if(d.exists())modelo=d.data().texto;atualizar()},semAcesso));
   }
   if(p.papel==='admin')dados.push(F.onSnapshot(F.collection(db,'usuarios'),q=>{equipe=q.docs.map(d=>({id:d.id,...d.data()}));atualizar()},semAcesso));
- },()=>{tela_entrada('<p class="sub">Não foi possível abrir sua conta. Confira a internet e as regras do Firebase.</p><button class="b" data-e="sair">Sair</button>')}));
+ },()=>{abrindoUid='';tela_entrada('<p class="sub">Não foi possível abrir sua conta. Confira a internet e tente de novo.</p><button class="b" data-e="recarregar">Tentar de novo</button><button class="b" data-e="sair">Sair</button>')}));
 }
 async function alterarUsuario(id,dados){
  try{await fb.F.updateDoc(fb.F.doc(fb.db,'usuarios',id),dados);falha=''}catch(e){falha='Não foi possível alterar o acesso.'}
@@ -705,7 +705,7 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atualizar()},60000);
 (async()=>{
  try{
-  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=14'),import('./supabase-compat.js?v=14'),import('./supabase-compat.js?v=14')]);
+  const[App,A,F]=await Promise.all([import('./supabase-compat.js?v=15'),import('./supabase-compat.js?v=15'),import('./supabase-compat.js?v=15')]);
   const app=App.initializeApp(CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   fb={auth,db,A,F};
   col={doc:id=>{const r=id==='_config'?F.doc(db,'config','geral'):F.doc(db,'visitantes',id);

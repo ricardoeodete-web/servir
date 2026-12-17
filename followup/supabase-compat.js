@@ -180,6 +180,12 @@ async function acessoLiberado() {
   const euLidero = async () => {
     try {
       const eu = [bridge?.volunteerId, bridge?.userId, AUTH.currentUser?.uid].filter(Boolean);
+      try {
+        if (bridge?.email) {
+          const { data: vrows } = await supabase.from('volunteers').select('id').eq('data->>email', bridge.email).limit(1);
+          if (vrows?.length) eu.push(vrows[0].id);
+        }
+      } catch {}
       const { data: deps, error } = await supabase.from('departments').select('data');
       if (error || !deps) return false;
       return deps.some(
@@ -193,7 +199,12 @@ async function acessoLiberado() {
     __liderAqui = await euLidero();
     return __liderAqui;
   };
-  // Ponte do Servir: os departamentos da ponte incluem os que a pessoa lidera.
+  // Ponte do Servir: os departamentos que a pessoa lidera vêm explícitos na ponte.
+  const ledNames = Array.isArray(bridge?.ledDepartmentNames) ? bridge.ledDepartmentNames : null;
+  if (role === 'leader' && ledNames && casa(ledNames)) {
+    __liderAqui = true;
+    return true;
+  }
   const ponteNames = Array.isArray(bridge?.departmentNames) ? bridge.departmentNames : null;
   if (ponteNames && ponteNames.length) {
     if (role === 'leader') {
