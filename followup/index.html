@@ -567,6 +567,8 @@ const escolhaPapel=()=>`<fieldset><legend>Entrar na equipe como</legend><div cla
 function formulario(msg=''){
  if(!sessionStorage.getItem('servir:bridge')){clearTimeout(window.__fuRedir);window.__fuRedir=setTimeout(()=>{if(!sessionStorage.getItem('servir:bridge')&&(!document.querySelector('.app')||document.querySelector('.app').hidden))location.replace('../')},2500);tela_entrada('<p class="sub">Conectando…</p>');return}
  tela_entrada('<p class="sub">Entrando pelo Servir…</p>');
+ clearTimeout(window.__fuWatch);
+ window.__fuWatch=setTimeout(()=>{const appEl=document.querySelector('.app');if(appEl&&appEl.hidden&&!sessionStorage.getItem('fuBootRetry')){sessionStorage.setItem('fuBootRetry','1');location.reload()}},9000);
 }
 const traduz=e=>({'auth/email-already-in-use':'Este e-mail já tem conta. Toque em "Já tenho conta".','auth/invalid-email':'Escreva um e-mail válido.','auth/weak-password':'A senha precisa de pelo menos 6 caracteres.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/missing-password':'Escreva a senha.','auth/network-request-failed':'Sem internet. Tente de novo.','auth/too-many-requests':'Muitas tentativas. Aguarde alguns minutos.','auth/operation-not-allowed':'Ative o método E-mail/senha no Firebase.'}[e.code]||'Não foi possível concluir. Verifique a internet e a configuração do Firebase.');
 
@@ -633,11 +635,13 @@ function abrir(user){
    let excluido=false;try{excluido=(await F.getDoc(F.doc(db,'excluidos',user.uid))).exists()}catch(e){}
    if(fb.auth.currentUser?.uid!==user.uid)return;
    if(excluido)return tela_entrada('<p class="sub">Seu cadastro foi excluído. Fale com o administrador.</p><button class="b" data-e="sair">Sair</button>');
-   aba='concluir';return formulario();
+   try{const s2=await F.getDoc(F.doc(db,'usuarios',user.uid));if(s2.exists())return;}catch(e){}
+    if(!sessionStorage.getItem('fuBootRetry')){sessionStorage.setItem('fuBootRetry','1');location.reload();return}
+    aba='concluir';return formulario();
   }
   const p=snap.data();
   if(p.bloqueado){soltar();papelAtual=null;eu=null;V=[];return tela_entrada('<p class="sub">Seu acesso foi bloqueado. Fale com o administrador.</p><button class="b" data-e="sair">Sair</button>')}
-  eu={id:user.uid,...p};$('#entrada').hidden=true;$('.app').hidden=false;$('#quem').textContent=p.nome+' · '+NOME_PAPEL[p.papel];
+  eu={id:user.uid,...p};try{sessionStorage.removeItem('fuBootRetry')}catch(e){}$('#entrada').hidden=true;$('.app').hidden=false;$('#quem').textContent=p.nome+' · '+NOME_PAPEL[p.papel];
   if(papelAtual===p.papel)return;
   papelAtual=p.papel;soltar();V=[];equipe=[];DEP=[];tela=MENUS[perfil()][0];modo='salvo';desenhar();
   dados.push(F.onSnapshot(F.collection(db,'depoimentos'),q=>{DEP=q.docs.map(d=>({id:d.id,...d.data()}));atualizar()},()=>{}));
