@@ -69,7 +69,7 @@
         pointer-events: none;
       }
     </style>
-    <script type="module" crossorigin src="/assets/index-CsvgocoA.js"></script>
+    <script type="module" crossorigin src="/assets/index-B6pMzMqX.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-Zt3C_mij.css">
   </head>
   <body>
@@ -82,16 +82,11 @@
         var el = document.getElementById('splash-video');
         if (!el) return;
         var done = false;
-        var inicio = Date.now();
+        var appReady = false;
+        var videoDone = false;
         var hide = function (force) {
           if (done) return;
-          var wait = force ? 0 : Math.max(0, 4000 - (Date.now() - inicio));
-          if (wait > 0) {
-            setTimeout(function () {
-              hide(true);
-            }, wait);
-            return;
-          }
+          if (!force && !(appReady && videoDone)) return;
           done = true;
           el.classList.add('splash-hide');
           setTimeout(function () {
@@ -99,16 +94,25 @@
           }, 500);
         };
         window.__servirHideSplash = function () {
+          appReady = true;
           hide(false);
         };
         setTimeout(function () {
-          hide(false);
-        }, 6000);
+          hide(true);
+        }, 9000);
         el.addEventListener('click', function () {
           hide(true);
         });
         var v = el.querySelector('video');
-        if (v) v.addEventListener('error', hide, true);
+        if (v) {
+          v.addEventListener('ended', function () {
+            videoDone = true;
+            hide(false);
+          });
+          v.addEventListener('error', function () {
+            hide(true);
+          }, true);
+        }
       })();
     </script>
     <div id="root"></div>
