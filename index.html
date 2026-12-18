@@ -47,10 +47,56 @@
         supabaseAnonKey: 'sb_publishable_6vmRB6SV3K1B4MeSOKY1rQ_VUUtVw8I',
       };
     </script>
-    <script type="module" crossorigin src="/assets/index-Ci0KYgUQ.js"></script>
+    <style>
+      #splash-video {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.45s ease;
+      }
+      #splash-video video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      #splash-video.splash-hide {
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
+    <script type="module" crossorigin src="/assets/index-CsvgocoA.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-Zt3C_mij.css">
   </head>
   <body>
+    <div id="splash-video" aria-hidden="true">
+      <video autoplay muted playsinline preload="auto" src="/videos/abertura.mp4"></video>
+    </div>
+    <script>
+      // Rede de segurança da abertura: some sozinha (o app também esconde ao montar).
+      (function () {
+        var el = document.getElementById('splash-video');
+        if (!el) return;
+        var done = false;
+        var hide = function () {
+          if (done) return;
+          done = true;
+          el.classList.add('splash-hide');
+          setTimeout(function () {
+            el.remove();
+          }, 500);
+        };
+        window.__servirHideSplash = hide;
+        setTimeout(hide, 6000);
+        el.addEventListener('click', hide);
+        var v = el.querySelector('video');
+        if (v) v.addEventListener('error', hide, true);
+      })();
+    </script>
     <div id="root"></div>
   </body>
 </html>
