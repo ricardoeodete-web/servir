@@ -723,6 +723,6 @@ setInterval(()=>{if(['painel','whatsapp','acompanhamento'].includes(tela))atuali
 </script>
 
 
-<script>(function(){try{var b=JSON.parse(sessionStorage.getItem('servir:bridge')||'null');if(!b)return;var role=b.role==='master'?'admin':b.role==='leader'?'pastor':'voluntario';var tries=0;var iv=setInterval(function(){var e=document.getElementById('email'),n=document.getElementById('unome');if(e&&!e.value&&b.email)e.value=b.email;if(n&&!n.value&&b.name)n.value=b.name;var r=document.querySelector('input[name=papel][value="'+role+'"]');if(r)r.checked=true;if(e||++tries>30)clearInterval(iv);},300);}catch(err){}})();</script>
+<script>(function(){try{var b=JSON.parse(sessionStorage.getItem('servir:bridge')||'null');if(!b)return;var marca=document.querySelector('.marca');if(!marca)return;var bEl=marca.querySelector('b');if(bEl&&b.orgName)bEl.textContent=b.orgName;var img=marca.querySelector('img.selo-marca');if(img&&b.orgLogo)img.src=b.orgLogo;}catch(err){}})();</script>
 </body>
 </html>
