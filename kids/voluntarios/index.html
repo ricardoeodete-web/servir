@@ -240,7 +240,7 @@ const A={
  msgk(b){sheetM(S.checks.find(x=>x.id===b.dataset.c))},
  tpk(b){const c=S.checks.find(x=>x.id===b.dataset.c);$('#mx').value='Olá! '+TP[b.dataset.id](kid(c.kid));links()},
  tpr(b){mt=TPR[b.dataset.id];prep=false;render()},
- async savek(b){const n=val('#kn'),d=val('#kb'),id=b.dataset.id;if(!n||!d)return say('Informe o nome e a data de nascimento.');if(new Date(d)>new Date())return say('A data de nascimento não pode ser futura.');
+ async savek(b){const n=val('#kn'),d=val('#kb'),id=b.dataset.id;if(pend===null)return say('A foto ainda está sendo processada. Aguarde um instante.');if(!n||!d)return say('Informe o nome e a data de nascimento.');if(new Date(d)>new Date())return say('A data de nascimento não pode ser futura.');
   const rs=[];for(const i of[0,1]){const rn=val('#rn'+i),rt=val('#rt'+i);if(!rn&&!rt){if(i===0)return say('Informe o responsável principal.');continue}if(!rn)return say('Informe o nome do responsável.');if(rt.replace(/\D/g,'').length<10)return say('Informe o WhatsApp com DDD de '+rn+'.');rs.push({nome:rn,rel:val('#rr'+i),tel:rt,retira:$('#rx'+i).checked})}
   const o={nome:n,nasc:d,sexo:val('#ks'),alergia:val('#ka'),obs:val('#ko'),foto:pend,resp:rs};(id?updateDoc(doc(db,'criancas',id),o):addDoc(collection(db,'criancas'),{...o,criadoEm:serverTimestamp()})).catch(fail);shut();say('Cadastro salvo.')},
  rmk(b){if(inRoom(b.dataset.id))return say('Esta criança está na sala. Faça o check-out antes.');if(confirm('Remover esta criança e os responsáveis?')){deleteDoc(doc(db,'criancas',b.dataset.id)).catch(fail);say('Cadastro removido.')}},
@@ -261,7 +261,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='rd'){relData=t.value;render()}
  if(t.id==='gm'){grMes=t.value;render()}
  if(t.id==='qf'&&t.files[0]){const im=new Image();im.onload=async()=>hit(await decode(im,im.naturalWidth,im.naturalHeight)||'');im.src=URL.createObjectURL(t.files[0])}
- if(t.id==='kp'&&t.files[0]){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,320/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);pend=cv.toDataURL('image/jpeg',.75);$('#pv').innerHTML=`<img class="av big" src="${pend}" alt="">`};im.src=r.result};r.readAsDataURL(t.files[0])}});
+ if(t.id==='kp'&&t.files[0]){const arq=t.files[0];pend=null;const r=new FileReader();r.onerror=()=>{pend='';say('Não foi possível ler a foto. Tente outra imagem.') };r.onload=()=>{const im=new Image();im.onerror=()=>{pend='';say('Esta foto não abre aqui (formato do iPhone). Tire um print dela e envie o print.') };im.onload=()=>{try{const s=Math.min(1,320/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);pend=cv.toDataURL('image/jpeg',.78);const pv=$('#pv');if(pv)pv.innerHTML='<img class="av big" src="'+pend+'" alt="">';}catch(e){pend='';say('Não foi possível usar esta foto. Tente outra imagem.')}};im.src=r.result};r.readAsDataURL(arq)}});
 const fail=e=>{console.error(e);say(e.code==='permission-denied'?'Sem permissão no banco de dados. Confira as regras do Firestore.':'Não foi possível salvar. Verifique a internet.')};
 const busy=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&$('#m').contains(document.activeElement);
 const refresh=()=>busy()?dirty=true:render();
