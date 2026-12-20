@@ -1,6 +1,6 @@
 // Service worker do Servir Voluntários: permite instalar o app e abrir mesmo com internet fraca.
 // Páginas: tenta a internet primeiro (assim sempre vem a versão nova) e guarda uma cópia para quando estiver offline.
-const CACHE = 'servir-v81';
+const CACHE = 'servir-v82';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) =>
   e.waitUntil(
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       // Tempo-limite: rede lenta no celular não pode deixar a tela esperando para sempre.
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const timer = setTimeout(() => ctrl.abort(), 20000);
       try {
         const res = await fetch(req, { signal: ctrl.signal });
         clearTimeout(timer);

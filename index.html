@@ -69,7 +69,7 @@
         pointer-events: none;
       }
     </style>
-    <script type="module" crossorigin src="/assets/index-BdhCg7N3.js"></script>
+    <script type="module" crossorigin src="/assets/index-Bcm5aSE1.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-C3Lerq9y.css">
   </head>
   <body>
@@ -84,9 +84,12 @@
         var done = false;
         var appReady = false;
         var videoDone = false;
+        var inicio = Date.now();
         var hide = function (force) {
           if (done) return;
-          if (!force && !(appReady && videoDone)) return;
+          // Sai quando o app está pronto e o vídeo terminou (ou já passou de 2,5s,
+          // para não segurar a tela em rede lenta — o vídeo é só a abertura).
+          if (!force && !(appReady && (videoDone || Date.now() - inicio >= 2500))) return;
           done = true;
           el.classList.add('splash-hide');
           setTimeout(function () {
@@ -96,6 +99,9 @@
         window.__servirHideSplash = function () {
           appReady = true;
           hide(false);
+          setTimeout(function () {
+            hide(false);
+          }, 2600);
         };
         setTimeout(function () {
           hide(true);
