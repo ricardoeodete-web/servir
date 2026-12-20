@@ -1,6 +1,6 @@
 // Service worker do Servir Voluntários: permite instalar o app e abrir mesmo com internet fraca.
 // Páginas: tenta a internet primeiro (assim sempre vem a versão nova) e guarda uma cópia para quando estiver offline.
-const CACHE = 'servir-v75';
+const CACHE = 'servir-v77';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) =>
   e.waitUntil(
@@ -19,12 +19,21 @@ self.addEventListener('fetch', (event) => {
   const prefix = scopePath.endsWith('/') ? scopePath : scopePath + '/';
   if (url.pathname.startsWith(`${prefix}kids/`) || url.pathname.startsWith(`${prefix}followup/`)) return; // apps embutidos têm o próprio service worker
   event.respondWith(
-    fetch(req)
-      .then((res) => {
+    (async () => {
+      // Tempo-limite: rede lenta no celular não pode deixar a tela esperando para sempre.
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const res = await fetch(req, { signal: ctrl.signal });
+        clearTimeout(timer);
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
         return res;
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('./'))),
+      } catch {
+        clearTimeout(timer);
+        const hit = await caches.match(req);
+        return hit || caches.match('./');
+      }
+    })(),
   );
 });
