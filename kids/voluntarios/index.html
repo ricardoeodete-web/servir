@@ -75,7 +75,7 @@ nav button{flex:1;background:none;border:0;display:grid;justify-items:center;gap
 <nav><button data-t="in"></button><button data-t="fam"></button><button data-t="sala"></button><button data-t="avisos"></button></nav>
 <script type="module">
 import { initializeApp } from "../supabase-compat.js?v=17";
-import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDoc, setDoc, onSnapshot, query, where, writeBatch, serverTimestamp } from "../supabase-compat.js?v=17";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDoc, getDocs, setDoc, onSnapshot, query, where, writeBatch, serverTimestamp } from "../supabase-compat.js?v=17";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, setPersistence, browserLocalPersistence, browserSessionPersistence, updateProfile, deleteUser, signOut, onAuthStateChanged } from "../supabase-compat.js?v=17";
 import { firebaseConfig, TEAM_EMAIL } from "../firebase-config.js";
 const app=initializeApp(firebaseConfig),db=getFirestore(app),auth=getAuth(app);
@@ -181,7 +181,7 @@ function render(){
  $('#m').innerHTML=vs[tab]();
  document.querySelectorAll('nav button').forEach((b,x)=>{const [t,i,n]=T[x];b.dataset.t=t;b.innerHTML=ico(i)+n;b.classList.toggle('on',tab===t)});
 }
-const photo=p=>`<label class="cam"><span id="pv">${p?`<img class="av big" src="${p}" alt="">`:`<span class="av big">${ico('cam')}</span>`}</span><span><b>Tirar foto</b><small>Opcional. Abre a câmera do celular.</small></span><input id="kp" type="file" accept="image/*" capture="environment" hidden></label>`;
+const photo=p=>`<label class="cam"><span id="pv">${p?`<img class="av big" src="${p}" alt="">`:`<span class="av big">${ico('cam')}</span>`}</span><span><b>Foto da criança</b><small>Opcional. Toque para tirar da câmera ou escolher da galeria.</small></span><input id="kp" type="file" accept="image/*" hidden></label>`;
 function open(html){$('#sheet').innerHTML=`<div class="bd" data-a="close"></div><div class="sh" role="dialog">${html}</div>`;$('#sheet').hidden=false}
 const shut=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
 const hd=t=>`<div class="hd"><h2 style="margin:0">${t}</h2><button class="ib" data-a="close" aria-label="Fechar">${ico('x')}</button></div>`;
@@ -244,8 +244,9 @@ const A={
   const rs=[];for(const i of[0,1]){const rn=val('#rn'+i),rt=val('#rt'+i);if(!rn&&!rt){if(i===0)return say('Informe o responsável principal.');continue}if(!rn)return say('Informe o nome do responsável.');if(rt.replace(/\D/g,'').length<10)return say('Informe o WhatsApp com DDD de '+rn+'.');rs.push({nome:rn,rel:val('#rr'+i),tel:rt,retira:$('#rx'+i).checked})}
   const o={nome:n,nasc:d,sexo:val('#ks'),alergia:val('#ka'),obs:val('#ko'),foto:pend,resp:rs};(id?updateDoc(doc(db,'criancas',id),o):addDoc(collection(db,'criancas'),{...o,criadoEm:serverTimestamp()})).catch(fail);shut();say('Cadastro salvo.')},
  rmk(b){if(inRoom(b.dataset.id))return say('Esta criança está na sala. Faça o check-out antes.');if(confirm('Remover esta criança e os responsáveis?')){deleteDoc(doc(db,'criancas',b.dataset.id)).catch(fail);say('Cadastro removido.')}},
- checkin(){const code=String(Math.floor(1000+Math.random()*9000)),t=($('#who')||{}).value,ks=S.kids.filter(k=>sel.has(k.id)),g=ks.flatMap(resp).find(r=>r.tel===t)||{};
-  const wb=writeBatch(db);ks.forEach(k=>wb.set(doc(collection(db,'checks')),{kid:k.id,nome:k.nome,pai:k.pai||'',code,room:room(age(k.nasc)),at:Date.now(),out:false,gname:g.nome||'',gtel:g.tel||''}));wb.commit().catch(fail);sel.clear();say('Check-in feito. Código de retirada: '+code)},
+ async checkin(){let code='';try{const iniDia=new Date();iniDia.setHours(0,0,0,0);const hoje=await getDocs(query(collection(db,'checks'),where('at','>=',iniDia.getTime())));const usados=new Set(hoje.docs.map(d=>String(d.data().code)));for(let t=0;t<60&&!code;t++){const c=String(Math.floor(1000+Math.random()*9000));if(!usados.has(c))code=c}if(!code)code=String(Math.floor(10000+Math.random()*90000))}catch(e){code=String(Math.floor(1000+Math.random()*9000))}
+   const t=($('#who')||{}).value,ks=S.kids.filter(k=>sel.has(k.id)),g=ks.flatMap(resp).find(r=>r.tel===t)||{};
+   const wb=writeBatch(db);ks.forEach(k=>wb.set(doc(collection(db,'checks')),{kid:k.id,nome:k.nome,pai:k.pai||'',code,room:room(age(k.nasc)),at:Date.now(),out:false,gname:g.nome||'',gtel:g.tel||''}));wb.commit().catch(fail);sel.clear();say('Check-in feito. Código de retirada: '+code)},
  lab(b){lab=lab===b.dataset.c?'':b.dataset.c;render()},
  prep(){mr=$('#mr').value;mt=val('#mt');if(!mt)return say('Escreva a mensagem.');prep=true;render()},
  out(b){const c=S.checks.find(x=>x.id===b.dataset.c),g=($('#gd'+c.id).value||'').trim();if(!g)return say('Cadastre um responsável autorizado na aba Família.');if(val('#cd'+c.id)!==c.code)return say('Código incorreto. Confira com o responsável.');updateDoc(doc(db,'checks',c.id),{out:true,outAt:Date.now()}).catch(fail);say(kid(c.kid).nome+' liberado(a) para '+g+'.')}
