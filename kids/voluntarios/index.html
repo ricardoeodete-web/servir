@@ -181,7 +181,7 @@ function render(){
  $('#m').innerHTML=vs[tab]();
  document.querySelectorAll('nav button').forEach((b,x)=>{const [t,i,n]=T[x];b.dataset.t=t;b.innerHTML=ico(i)+n;b.classList.toggle('on',tab===t)});
 }
-const photo=p=>`<label class="cam"><span id="pv">${p?`<img class="av big" src="${p}" alt="">`:`<span class="av big">${ico('cam')}</span>`}</span><span><b>Foto da criança</b><small>Opcional. Toque para tirar da câmera ou escolher da galeria.</small></span><input id="kp" type="file" accept="image/*" hidden></label>`;
+const photo=p=>`<label class="cam"><span id="pv">${p?`<img class="av big" src="${p}" alt="">`:`<span class="av big">${ico('cam')}</span>`}</span><span><b>Tirar foto</b><small>Opcional. Abre a câmera do celular.</small></span><input id="kp" type="file" accept="image/*" capture="environment" hidden></label>`;
 function open(html){$('#sheet').innerHTML=`<div class="bd" data-a="close"></div><div class="sh" role="dialog">${html}</div>`;$('#sheet').hidden=false}
 const shut=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
 const hd=t=>`<div class="hd"><h2 style="margin:0">${t}</h2><button class="ib" data-a="close" aria-label="Fechar">${ico('x')}</button></div>`;
