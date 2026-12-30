@@ -2,9 +2,32 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#6c4cf1" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Aplica o tema (claro/escuro/Voluts) antes do app carregar, sem flash.
+      (function () {
+        try {
+          var t = localStorage.getItem('servir-theme');
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (t === 'voluts') {
+            document.documentElement.dataset.theme = 'dark';
+            document.documentElement.dataset.skin = 'voluts';
+            document.documentElement.style.colorScheme = 'dark';
+            if (m) m.setAttribute('content', '#141414');
+            return;
+          }
+          if (t !== 'light' && t !== 'dark') {
+            t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.theme = t;
+          document.documentElement.style.colorScheme = t;
+          if (m) m.setAttribute('content', t === 'dark' ? '#10121c' : '#ffffff');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Servir" />
@@ -15,10 +38,99 @@
     <title>Servir · Escala de Voluntários</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <script type="module" crossorigin src="/assets/index-DaXA5oH3.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-JiEQcUFC.css">
-  </head>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&family=Roboto:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Conexão com o Supabase. Cole a URL do projeto e a chave anon/public
+         entre as aspas. Também funciona com VITE_SUPABASE_URL e
+         VITE_SUPABASE_ANON_KEY no arquivo .env (veja SUPABASE-GUIA.md). -->
+    <script>
+      window.SERVIR_CONFIG = {
+        supabaseUrl: 'https://cftcemvosvphuuymkrmj.supabase.co',
+        supabaseAnonKey: 'sb_publishable_6vmRB6SV3K1B4MeSOKY1rQ_VUUtVw8I',
+      };
+    </script>
+    <style>
+      #splash-video {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #000 url('/videos/abertura-poster.jpg') center / cover no-repeat;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.45s ease;
+      }
+      #splash-video video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      #splash-video.splash-hide {
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
+    <script type="module" crossorigin src="/assets/index-B50qVidD.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-RVExyEqr.css">
+  <!-- FORCED RELOAD v144 -->
+</head>
   <body>
+    <div id="splash-video" aria-hidden="true">
+      <video autoplay muted playsinline preload="auto" poster="/videos/abertura-poster.jpg" src="/videos/abertura.mp4"></video>
+    </div>
+    <script>
+      // Rede de segurança da abertura: some sozinha (o app também esconde ao montar).
+      (function () {
+        var el = document.getElementById('splash-video');
+        if (!el) return;
+        var done = false;
+        var appReady = false;
+        var videoDone = false;
+        var inicio = Date.now();
+        var hide = function (force) {
+          if (done) return;
+          // Sai quando o app está pronto e o vídeo terminou (ou já passou de 2,5s,
+          // para não segurar a tela em rede lenta — o vídeo é só a abertura).
+          if (!force && !(appReady && (videoDone || Date.now() - inicio >= 5000))) return;
+          done = true;
+          el.classList.add('splash-hide');
+          setTimeout(function () {
+            el.remove();
+          }, 500);
+        };
+        window.__servirHideSplash = function () {
+          appReady = true;
+          hide(false);
+          setTimeout(function () {
+            hide(false);
+          }, 2600);
+        };
+        setTimeout(function () {
+          hide(true);
+        }, 15000);
+        el.addEventListener('click', function () {
+          hide(true);
+        });
+        var v = el.querySelector('video');
+        if (v) {
+          v.addEventListener('ended', function () {
+            videoDone = true;
+            hide(false);
+          });
+          v.addEventListener('error', function () {
+            hide(true);
+          }, true);
+        }
+      })();
+    </script>
     <div id="root"></div>
   </body>
 </html>
+
+
